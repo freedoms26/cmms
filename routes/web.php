@@ -238,6 +238,21 @@ Route::middleware(['auth', 'role:ADMIN,KOORDINATOR'])->group(function () {
     Route::post('/pm-schedules/{pmSchedule}/reopen-edit', [PMScheduleController::class, 'reopenEdit'])->name('pm-schedules.reopen-edit');
 });
 
+// Scan QR -> Fill PM shortcut. All four roles can reach the page; the
+// controller itself gates the actual behavior to PIC with a 403. Registered
+// before the pm-schedules resource below (and before its own later
+// resource registration) so the literal /pm-schedules/scan path isn't
+// swallowed by any {pmSchedule} show route.
+Route::middleware(['auth', 'role:ADMIN,KOORDINATOR,PIC,SUPERVISOR'])->group(function () {
+    Route::get('/pm-schedules/scan', [PMScheduleController::class, 'scan'])->name('pm-schedules.scan');
+    // Constraint allows slashes in the segment so a scanned/pasted full QR
+    // URL (see MachineQrDocx::url()) still reaches the controller to be
+    // normalized, instead of 404ing at the router before it gets there.
+    Route::get('/pm-schedules/scan/{machineNumber}', [PMScheduleController::class, 'scanResolve'])
+        ->where('machineNumber', '.*')
+        ->name('pm-schedules.scan.resolve');
+});
+
 // Kedisiplinan PIC: ADMIN/KOORDINATOR full access, SUPERVISOR read-only
 // (RoleMiddleware treats both the `reports.` prefix and any `.index`-named
 // route as GET-only for SUPERVISOR), PIC excluded entirely from both routes.
@@ -306,14 +321,11 @@ Route::middleware([
     Route::post('/pm-schedules/{pmSchedule}/assign-pic', [PMScheduleController::class, 'assignPic'])->name('pm-schedules.assign-pic');
     Route::post('/pm-schedules/{pmSchedule}/revert-to-open', [PMScheduleController::class, 'revertToOpen'])->name('pm-schedules.revert-to-open');
 
-    // Manual Activity — start / edit / finish from the Activity Control
+    // Manual Activity — start / edit from the Activity Control
     // Panel. ADMIN / KOORDINATOR only; the controller re-checks the role and
     // area scope. PM / Greasing / Oil Audit are not mutated here.
     Route::post('/today-activity/manual', [TodayActivityController::class, 'storeManual'])->name('today-activity.manual.store');
     Route::patch('/today-activity/manual/{manualActivity}', [TodayActivityController::class, 'updateManual'])->name('today-activity.manual.update');
-    // Finish = remove ANY activity from the monitor (monitoring only, never
-    // completes module work).
-    Route::post('/today-activity/finish', [TodayActivityController::class, 'finishActivity'])->name('today-activity.finish');
     // PIC availability — mark a NOT-STARTED PIC inactive for today / clear it.
     Route::post('/today-activity/inactive', [TodayActivityController::class, 'setInactive'])->name('today-activity.inactive.set');
     Route::delete('/today-activity/inactive/{picAvailability}', [TodayActivityController::class, 'clearInactive'])->name('today-activity.inactive.clear');
@@ -329,6 +341,8 @@ Route::middleware([
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
     Route::get('/today-activity', [TodayActivityController::class, 'index'])->name('today-activity.index');
+    // Monitor-only finish, never completes module work. PIC is limited to their own account in the controller.
+    Route::post('/today-activity/finish', [TodayActivityController::class, 'finishActivity'])->name('today-activity.finish');
 
     Route::get('spareparts', [SparepartController::class, 'index'])->name('spareparts.index');
 

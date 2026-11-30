@@ -10,10 +10,12 @@
         $label = 'text-xs font-medium text-text-muted';
     @endphp
 
+    @include('spareparts._tabs')
+
     <div class="space-y-5">
         <x-ui.page-header title="Sparepart Planning" description="Mandatory sparepart per machine type and the order estimation for upcoming PM." />
 
-        <nav class="-mt-1 flex overflow-x-auto border-b border-border" aria-label="Sparepart Planning">
+        <nav class="-mt-1 flex overflow-x-auto border-b border-border" aria-label="Mandatory Sparepart / Sparepart Order Estimation">
             @foreach ($tabs as $key => $text)
                 @php($active = $tab === $key)
                 <a href="{{ route('sparepart-planning.index', ['tab' => $key]) }}" @if ($active) aria-current="page" @endif

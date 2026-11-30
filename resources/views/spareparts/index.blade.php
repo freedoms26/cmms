@@ -96,7 +96,6 @@
                         <tr>
                             <th scope="col">Material No</th>
                             <th scope="col">Description</th>
-                            <th scope="col">Machine Type</th>
                             <th scope="col" class="text-right">Stock</th>
                             <th scope="col">Unit</th>
                             <th scope="col" class="text-right">ROP</th>
@@ -114,7 +113,6 @@
                             <tr>
                                 <td class="whitespace-nowrap font-semibold text-text">{{ $sparepart->material_number }}</td>
                                 <td class="min-w-48">{{ $sparepart->description }}</td>
-                                <td>{{ $sparepart->machine_type }}</td>
                                 <td @class(['whitespace-nowrap text-right tabular-nums', 'font-semibold text-danger' => $low])>{{ $sparepart->stock }}{{ $low ? ' (LOW)' : '' }}</td>
                                 <td>{{ $sparepart->unit }}</td>
                                 <td class="text-right tabular-nums">{{ $sparepart->rop }}</td>
@@ -144,7 +142,6 @@
                         <x-ui.badge :tone="$sparepart->status == 'ACTIVE' ? 'success' : 'neutral'" class="shrink-0">{{ $sparepart->status == 'ACTIVE' ? 'ACTIVE' : 'INACTIVE' }}</x-ui.badge>
                     </div>
                     <dl class="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 border-t border-border pt-3 text-sm">
-                        <div><dt class="text-xs text-text-muted">Machine Type</dt><dd class="font-medium text-text">{{ $sparepart->machine_type ?: '-' }}</dd></div>
                         <div><dt class="text-xs text-text-muted">Stock</dt><dd @class(['tabular-nums', 'font-semibold text-danger' => $low, 'font-medium text-text' => ! $low])>{{ $sparepart->stock }}{{ $low ? ' (LOW)' : '' }}</dd></div>
                         <div><dt class="text-xs text-text-muted">Unit</dt><dd class="font-medium text-text">{{ $sparepart->unit ?: '-' }}</dd></div>
                         <div><dt class="text-xs text-text-muted">ROP</dt><dd class="font-medium tabular-nums text-text">{{ $sparepart->rop }}</dd></div>

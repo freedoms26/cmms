@@ -242,6 +242,60 @@ class PMScheduleController extends Controller
             ->with('success', 'PM Schedule created successfully');
     }
 
+    public function scan()
+    {
+        abort_unless(auth()->user()->isPic(), 403, 'Scan QR untuk Isi PM hanya tersedia untuk role PIC.');
+
+        return view('pm-schedules.scan');
+    }
+
+    public function scanResolve(string $machineNumber)
+    {
+        abort_unless(auth()->user()->isPic(), 403, 'Scan QR untuk Isi PM hanya tersedia untuk role PIC.');
+
+        $number = $this->normalizeScannedMachineNumber($machineNumber);
+        $machine = Machine::where('machine_number', $number)->first();
+
+        if (! $machine) {
+            return redirect()->route('pm-schedules.scan')
+                ->with('error', "Mesin dengan nomor \"{$number}\" tidak ditemukan.");
+        }
+
+        $user = auth()->user();
+
+        $pmSchedule = PMSchedule::where('machine_number', $machine->machine_number)
+            ->whereIn('status', ['OPEN', 'MISSED', 'IN_PROGRESS'])
+            ->orderByRaw("CASE WHEN status = 'IN_PROGRESS' THEN 0 ELSE 1 END")
+            ->orderBy('due_date')
+            ->orderBy('id')
+            ->get()
+            ->first(fn (PMSchedule $pm) => $pm->isAccessibleBy($user));
+
+        if (! $pmSchedule) {
+            return redirect()->route('pm-schedules.scan')
+                ->with('error', "Tidak ada PM Schedule aktif untuk mesin \"{$machine->machine_number}\" yang bisa diakses akun Anda.");
+        }
+
+        return redirect()->route('pm-schedules.edit', ['pm_schedule' => $pmSchedule->id]);
+    }
+
+    /**
+     * QR codes printed via MachineQrDocx encode a full URL
+     * (url('/m/'.$machine->machine_number)), not a bare number. Accept
+     * either form here so manual entry or a bookmarked link still works.
+     */
+    private function normalizeScannedMachineNumber(string $raw): string
+    {
+        $value = trim($raw);
+
+        if (filter_var($value, FILTER_VALIDATE_URL)) {
+            $segments = array_values(array_filter(explode('/', rtrim(parse_url($value, PHP_URL_PATH) ?? '', '/'))));
+            $value = $segments ? rawurldecode(end($segments)) : $value;
+        }
+
+        return $value;
+    }
+
     public function edit(PMSchedule $pmSchedule)
     {
         $this->authorizeScheduleAccess($pmSchedule);

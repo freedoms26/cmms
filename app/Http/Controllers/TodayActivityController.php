@@ -24,11 +24,12 @@ use Illuminate\View\View;
  * Manual) — read from ActiveActivityResolver, area-scoped. A plain PIC sees
  * only their own.
  *
- * Actions (ADMIN / KOORDINATOR, area-scoped, server-side authorized):
- *  - Finish — available on EVERY activity. It only writes an
+ * Actions (server-side authorized; ADMIN / KOORDINATOR are area-scoped):
+ *  - Finish: every activity for ADMIN / KOORDINATOR, only their own for a PIC.
+ *    It only writes an
  *    activity_monitor_closures row so the activity leaves /monitor; it never
  *    changes the source module's status / dates / completion.
- *  - Edit — Manual Activity only (its own name / location / start time).
+ *  - Edit (ADMIN / KOORDINATOR): Manual Activity only (its own name / location / start time).
  *  - PM / Greasing / Oil Audit / Oil Audit Action also get a deep-link to
  *    the module's own screen for the real work.
  */
@@ -192,7 +193,7 @@ class TodayActivityController extends Controller
     public function finishActivity(Request $request): RedirectResponse
     {
         $actor = $request->user();
-        abort_unless($actor->isAdmin() || $actor->isKoordinator(), 403);
+        abort_unless($actor->isAdmin() || $actor->isKoordinator() || $actor->isPic(), 403);
 
         $validated = $request->validate([
             'source' => ['required', Rule::in(['PM', 'GREASING', 'SMALL_PM', 'OIL_AUDIT', 'OIL_AUDIT_ACTION', 'PREDICTIVE', 'MANUAL'])],
@@ -200,7 +201,15 @@ class TodayActivityController extends Controller
             'pic_user_id' => ['required', 'integer'],
         ]);
 
-        $target = $this->authorizedTarget($actor, (int) $validated['pic_user_id']);
+        $picUserId = (int) $validated['pic_user_id'];
+
+        if ($actor->isPic()) {
+            // Match on account id: PM and Greasing store the PIC by name, which is not proof of identity.
+            abort_unless($picUserId === $actor->id, 403, 'You may only finish your own activities.');
+            $target = $actor;
+        } else {
+            $target = $this->authorizedTarget($actor, $picUserId);
+        }
 
         // Only close something that is genuinely one of this PIC's activities today.
         $resolver = app(ActiveActivityResolver::class);
