@@ -9,6 +9,26 @@
 @section('content')
     @php
         $isDashboard = $tab === 'dashboard';
+        $isData = $tab === 'data';
+        $isWoList = ! $isDashboard && ! $isData;
+        $blankData = [
+            'id' => null,
+            'url' => route('predictive.data.store'),
+            'locked' => false,
+            'values' => array_fill_keys(array_keys(\App\Models\PredictiveData::COLUMNS), ''),
+        ];
+        // After a failed save, reopen the form with what was typed.
+        $reopenedData = null;
+        if ($isData && old('_data_form')) {
+            $editedRow = old('_data_form') === 'new' ? null : \App\Models\PredictiveData::find((int) old('_data_form'));
+            $reopenedData = array_merge($blankData, $editedRow ? [
+                'id' => $editedRow->id,
+                'url' => route('predictive.data.update', $editedRow),
+                'locked' => $editedRow->hasProducedWorkOrder(),
+            ] : [], [
+                'values' => collect($blankData['values'])->map(fn ($empty, $key) => (string) old($key, ''))->all(),
+            ]);
+        }
         $reopenedAction = null;
         if (old('_action_wo')) {
             $reopenedWo = \App\Models\PredictiveWorkOrder::find((int) old('_action_wo'));
@@ -34,10 +54,15 @@
         }
     @endphp
 
-    <div x-data="{ promptOpen: @json($promptStart), startOpen: false, startAt: '', openStart() { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); this.startAt = d.toISOString().slice(0, 16); this.promptOpen = false; this.startOpen = true; }, addOpen: {{ old('_form') === 'add' ? 'true' : 'false' }}, importOpen: {{ $errors->has('file') ? 'true' : 'false' }}, action: @js($reopenedAction), edit: @js($reopenedEdit) }">
+    <div x-data="{ promptOpen: @json($promptStart), startOpen: false, startAt: '', openStart() { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); this.startAt = d.toISOString().slice(0, 16); this.promptOpen = false; this.startOpen = true; }, addOpen: {{ old('_form') === 'add' ? 'true' : 'false' }}, importOpen: {{ $errors->has('file') ? 'true' : 'false' }}, action: @js($reopenedAction), edit: @js($reopenedEdit), blankData: @js($blankData), dataForm: @js($reopenedData), dataImportOpen: {{ $errors->dataImport->has('file') ? 'true' : 'false' }} }">
         <div class="space-y-5">
-        <x-ui.page-header title="Action Predictive" description="Work orders from Vibration and Air Leaked inspections: claim, closing, and reopen.">
-            @if ($canManage && ! $isDashboard)
+        <x-ui.page-header title="Action Predictive" :description="$isData ? 'Measurement results from Vibration and Air Leaked inspections.' : 'Work orders from Vibration and Air Leaked inspections: claim, closing, and reopen.'">
+            @if ($canManage && $isData)
+                <x-slot:actions>
+                    <x-ui.button variant="outline" class="flex-1 sm:flex-none" x-on:click="dataImportOpen = true">Import Data</x-ui.button>
+                    <x-ui.button class="flex-1 sm:flex-none" x-on:click="dataForm = { ...blankData }">Add Data</x-ui.button>
+                </x-slot:actions>
+            @elseif ($canManage && $isWoList)
                 <x-slot:actions>
                     <x-ui.button variant="outline" class="flex-1 sm:flex-none" x-on:click="importOpen = true">Import WO</x-ui.button>
                     <x-ui.button class="flex-1 sm:flex-none" x-on:click="addOpen = true">Add WO</x-ui.button>
@@ -56,8 +81,8 @@
                         'border-primary text-primary-hover' => $active,
                         'border-transparent text-text-muted hover:border-border-strong hover:text-text' => ! $active,
                     ])>
-                    @if ($key === 'dashboard')
-                        Dashboard
+                    @if (in_array($key, ['data', 'dashboard'], true))
+                        {{ $t['label'] }}
                     @else
                         <span><span class="hidden sm:inline">Action Predictive </span>{{ \Illuminate\Support\Str::after($t['label'], 'Action Predictive ') }}</span>
                     @endif
@@ -74,7 +99,7 @@
             @endif
         @endforeach
 
-        @if (auth()->user()->isPic() && ! $canWork)
+        @if (! $isData && auth()->user()->isPic() && ! $canWork)
             <div class="alert alert-warning flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between" role="status">
                 <p>Action Predictive activity has not started. Claim and Action turn on once you start it.</p>
                 <x-ui.button class="shrink-0" x-on:click="openStart()">Start Predictive</x-ui.button>
@@ -85,7 +110,13 @@
             @include('predictive.partials.import-result')
         @endif
 
-        @if ($isDashboard)
+        @if (session('predictive_data_import_result'))
+            @include('predictive.partials.data-import-result')
+        @endif
+
+        @if ($isData)
+            @include('predictive.partials.data-list')
+        @elseif ($isDashboard)
             @include('predictive.partials.dashboard')
         @else
             @php($hasFilters = request()->hasAny(['search', 'status', 'claim', 'area', 'date_from', 'date_to']))
@@ -187,14 +218,22 @@
         </div>
 
         {{-- Dialogs sit outside the space-y wrapper: its margin would shorten a fixed inset-0 overlay. --}}
-        @if ($canManage && ! $isDashboard)
+        @if ($canManage && $isData)
+            @include('predictive.partials.machine-picker-script')
+            @include('predictive.partials.data-form-modal')
+            @include('predictive.partials.data-import-modal')
+        @endif
+
+        @if ($canManage && $isWoList)
             @include('predictive.partials.machine-picker-script')
             @include('predictive.partials.add-modal')
             @include('predictive.partials.import-modal')
             @include('predictive.partials.edit-modal')
         @endif
 
-        @include('predictive.partials.action-modal')
+        @unless ($isData)
+            @include('predictive.partials.action-modal')
+        @endunless
 
         @if (auth()->user()->isPic())
             {{-- Daily Start prompt, same flow as Oil Audit Action: NO only closes it (the banner above stays), YES asks for the start time. --}}

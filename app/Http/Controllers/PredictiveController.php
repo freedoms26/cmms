@@ -7,6 +7,7 @@ use App\Http\Controllers\Concerns\HandlesActivityConflict;
 use App\Imports\PredictiveWorkOrderImport;
 use App\Models\ActivityMonitorClosure;
 use App\Models\Machine;
+use App\Models\PredictiveData;
 use App\Models\PredictiveProblemOption;
 use App\Models\PredictiveWorkOrder;
 use App\Models\User;
@@ -26,7 +27,7 @@ class PredictiveController extends Controller
 {
     use HandlesActivityConflict;
 
-    /** URL tab key => WO category. The third tab (dashboard) has no category. */
+    /** URL tab key => WO category. The data and dashboard tabs have no category. */
     private const TABS = [
         'vibration' => PredictiveWorkOrder::CATEGORY_VIBRATION,
         'air-leaked' => PredictiveWorkOrder::CATEGORY_AIR_LEAKED,
@@ -41,7 +42,7 @@ class PredictiveController extends Controller
     {
         $user = $request->user();
         $tab = $request->query('tab', 'vibration');
-        $tab = ($tab === 'dashboard' || isset(self::TABS[$tab])) ? $tab : 'vibration';
+        $tab = (in_array($tab, ['data', 'dashboard'], true) || isset(self::TABS[$tab])) ? $tab : 'vibration';
 
         $openByCategory = PredictiveWorkOrder::query()
             ->visibleToUser($user)
@@ -55,16 +56,22 @@ class PredictiveController extends Controller
             'tabs' => [
                 'vibration' => ['label' => 'Action Predictive Vibration', 'open' => (int) ($openByCategory[PredictiveWorkOrder::CATEGORY_VIBRATION] ?? 0)],
                 'air-leaked' => ['label' => 'Action Predictive Air Leaked', 'open' => (int) ($openByCategory[PredictiveWorkOrder::CATEGORY_AIR_LEAKED] ?? 0)],
+                'data' => ['label' => 'Data Predictive', 'open' => null],
                 'dashboard' => ['label' => 'Dashboard', 'open' => null],
             ],
             'canManage' => $this->canManage($user),
             'canWork' => $this->canWork($user),
-            'promptStart' => $user->isPic() && ! $this->predictiveIsCurrent($user),
+            // Data Predictive has no Claim or Action, so it never asks to start.
+            'promptStart' => $tab !== 'data' && $user->isPic() && ! $this->predictiveIsCurrent($user),
             'areaOptions' => $user->seesAllAreas() ? $user->selectableAreaNames() : collect(),
         ];
 
         if ($tab === 'dashboard') {
             return view('predictive.index', $data + $this->dashboardData($request, $user));
+        }
+
+        if ($tab === 'data') {
+            return view('predictive.index', $data + $this->dataListData($request, $user));
         }
 
         $category = self::TABS[$tab];
@@ -475,6 +482,53 @@ class PredictiveController extends Controller
         }
 
         return $query;
+    }
+
+    /** @return array<string, mixed> */
+    private function dataListData(Request $request, User $user): array
+    {
+        $text = fn (string $key) => is_string($value = $request->query($key)) ? trim($value) : '';
+        $adminArea = $user->seesAllAreas() && $text('area') !== '' ? $text('area') : null;
+        $visible = fn () => PredictiveData::query()->visibleToUser($user);
+
+        $query = PredictiveData::query()
+            ->withOrderUsage()
+            ->with('workOrder:id,order_number,status')
+            ->visibleToUser($user, $adminArea);
+
+        if ($text('search') !== '') {
+            $like = '%'.addcslashes($text('search'), '%_\\').'%';
+            $query->where(function (Builder $q) use ($like) {
+                foreach (['machine_number', 'machine_type', 'failure_description', 'fault_id', 'order_number', 'pic_analyze'] as $column) {
+                    $q->orWhere($column, 'like', $like);
+                }
+            });
+        }
+
+        if (isset(PredictiveWorkOrder::CATEGORIES[$text('type')])) {
+            $query->where('category', $text('type'));
+        }
+
+        if ($text('grade') !== '') {
+            $query->where('grade', $text('grade'));
+        }
+
+        if (ctype_digit($text('year'))) {
+            $query->where('year', (int) $text('year'));
+        }
+
+        match ($text('wo')) {
+            'created' => $query->whereNotNull('work_order_id'),
+            'none' => $query->whereNull('wo_created_at'),
+            'deleted' => $query->whereNotNull('wo_created_at')->whereNull('work_order_id'),
+            default => null,
+        };
+
+        return [
+            'rows' => $query->orderByDesc('date_measure')->orderByDesc('id')->paginate(20)->withQueryString(),
+            'grades' => $visible()->whereNotNull('grade')->distinct()->orderBy('grade')->pluck('grade'),
+            'years' => $visible()->whereNotNull('year')->distinct()->orderByDesc('year')->pluck('year'),
+        ];
     }
 
     /** @return array<string, mixed> */

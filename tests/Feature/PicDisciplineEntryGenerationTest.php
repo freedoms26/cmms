@@ -100,7 +100,7 @@ test('fill pm entry is breach when the checklist is saved more than 5 days after
     expect($entry->status)->toBe(PicDisciplineEntry::STATUS_BREACH);
 });
 
-test('manual item types default to completed on the action date, achieved', function () {
+test('manual item types with a positive offset default to completed on the action date, achieved', function () {
     $machine = pdMachine();
     $pm = pdPmSchedule($machine, ['actual_date' => now()->toDateString()]);
     $checklistItem = pdChecklistItem($machine->machine_type);
@@ -109,11 +109,29 @@ test('manual item types default to completed on the action date, achieved', func
         ['machine_checklist_id' => $checklistItem->id, 'check' => 'YES'],
     ]);
 
-    $manualType = PicDisciplineItemType::where('code', 'PASANG_TAG')->first();
+    $manualType = PicDisciplineItemType::where('code', 'WO_PROCESS')->first();
     $entry = PicDisciplineEntry::where('pm_schedule_id', $pm->id)->where('item_type_id', $manualType->id)->first();
 
     expect($entry->source)->toBe(PicDisciplineEntry::SOURCE_MANUAL);
     expect($entry->completed_date->toDateString())->toBe($pm->actual_date);
+    expect($entry->status)->toBe(PicDisciplineEntry::STATUS_ACHIEVED);
+});
+
+test('pasang tag targets h-1 before the action date and defaults to completed on time', function () {
+    $machine = pdMachine();
+    $pm = pdPmSchedule($machine, ['actual_date' => now()->toDateString()]);
+    $checklistItem = pdChecklistItem($machine->machine_type);
+
+    app(PMChecklistSaveService::class)->save($pm, [
+        ['machine_checklist_id' => $checklistItem->id, 'check' => 'YES'],
+    ]);
+
+    $pasangTagType = PicDisciplineItemType::where('code', 'PASANG_TAG')->first();
+    $entry = PicDisciplineEntry::where('pm_schedule_id', $pm->id)->where('item_type_id', $pasangTagType->id)->first();
+
+    expect($pasangTagType->grace_days)->toBe(-1);
+    expect($entry->due_date->toDateString())->toBe(Carbon::parse($pm->actual_date)->subDay()->toDateString());
+    expect($entry->completed_date->toDateString())->toBe($entry->due_date->toDateString());
     expect($entry->status)->toBe(PicDisciplineEntry::STATUS_ACHIEVED);
 });
 

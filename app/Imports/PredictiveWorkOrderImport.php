@@ -2,16 +2,15 @@
 
 namespace App\Imports;
 
+use App\Imports\Concerns\ParsesImportDates;
 use App\Models\Machine;
 use App\Models\PredictiveWorkOrder;
 use App\Models\User;
 use App\Services\Predictive\PredictiveWorkOrderService;
-use DateTime;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
 use Maatwebsite\Excel\Concerns\ToCollection;
 use Maatwebsite\Excel\Concerns\WithHeadingRow;
-use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
 
 /**
  * Imports Predictive WOs for one category. Rows are independent: each valid
@@ -25,11 +24,11 @@ use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
  */
 class PredictiveWorkOrderImport implements ToCollection, WithHeadingRow
 {
+    use ParsesImportDates;
+
     public const MAX_DETAIL_ROWS = 200;
 
     private const REQUIRED_HEADINGS = ['order_number', 'machine_number', 'date', 'problem_description'];
-
-    private const DATE_FORMATS = ['Y-m-d', 'd-m-Y', 'd/m/Y', 'd-m-y', 'd/m/y'];
 
     public int $success = 0;
 
@@ -98,7 +97,7 @@ class PredictiveWorkOrderImport implements ToCollection, WithHeadingRow
         if (trim((string) ($values['date'] ?? '')) === '') {
             $errors[] = 'Date is empty';
         } elseif ($woDate === null) {
-            $errors[] = 'Date format not recognised (use YYYY-MM-DD or DD-MM-YYYY)';
+            $errors[] = 'Date format not recognised (use DD-MM-YY, DD-MM-YYYY, or YYYY-MM-DD)';
         }
         if ($problem === '') {
             $errors[] = 'Problem Description is empty';
@@ -176,36 +175,5 @@ class PredictiveWorkOrderImport implements ToCollection, WithHeadingRow
         }
 
         return true;
-    }
-
-    private function parseDate(mixed $value): ?string
-    {
-        if ($value instanceof DateTime) {
-            return $value->format('Y-m-d');
-        }
-
-        if (is_int($value) || is_float($value) || (is_string($value) && is_numeric(trim($value)) && (float) $value > 20000 && (float) $value < 80000)) {
-            try {
-                return ExcelDate::excelToDateTimeObject((float) $value)->format('Y-m-d');
-            } catch (\Throwable) {
-                return null;
-            }
-        }
-
-        $text = trim((string) $value);
-        if ($text === '') {
-            return null;
-        }
-
-        foreach (self::DATE_FORMATS as $format) {
-            $date = DateTime::createFromFormat('!'.$format, $text);
-            $errors = DateTime::getLastErrors();
-
-            if ($date && ($errors === false || ($errors['warning_count'] === 0 && $errors['error_count'] === 0))) {
-                return $date->format('Y-m-d');
-            }
-        }
-
-        return null;
     }
 }

@@ -76,7 +76,8 @@ class OilAudit extends Model
         'Kapstan 3',
         'Kapstan 4',
         'Mainshaft',
-        'Innershaft',
+        'Innershaft 1',
+        'Innershaft 2',
         'Lainnya',
     ];
 

@@ -22,7 +22,7 @@ use Illuminate\View\View;
  * For ADMIN / KOORDINATOR it shows every activity started today across ALL
  * of their PICs and ALL sources (PM, Greasing, Oil Audit, Oil Audit Action,
  * Manual) — read from ActiveActivityResolver, area-scoped. A plain PIC sees
- * only their own.
+ * every active PIC's activities across all areas, without PIC Availability.
  *
  * Actions (server-side authorized; ADMIN / KOORDINATOR are area-scoped):
  *  - Finish: every activity for ADMIN / KOORDINATOR, only their own for a PIC.
@@ -41,14 +41,10 @@ class TodayActivityController extends Controller
     {
         $user = $request->user();
         $canManage = $user->isAdmin() || $user->isKoordinator();
-        $canViewAll = $canManage || $user->isSupervisor();
+        $showAvailability = $canManage || $user->isSupervisor();
         $resolver = app(ActiveActivityResolver::class);
 
-        $pics = match (true) {
-            $canManage => $this->assignablePics($user),
-            $user->isSupervisor() => $this->viewablePics($user),
-            default => collect([$user]),
-        };
+        $pics = $canManage ? $this->assignablePics($user) : $this->viewablePics($user);
 
         $inactiveByUser = PicAvailability::query()
             ->whereIn('user_id', $pics->pluck('id'))
@@ -93,7 +89,7 @@ class TodayActivityController extends Controller
             'activeRows' => $rows->where('isActive', true)->values(),
             'picStatuses' => $picStatuses,
             'canManage' => $canManage,
-            'canViewAll' => $canViewAll,
+            'showAvailability' => $showAvailability,
             'assignablePics' => $canManage ? $availablePics : collect(),
             'inactiveReasons' => PicAvailability::REASONS,
         ]);
@@ -358,9 +354,8 @@ class TodayActivityController extends Controller
     }
 
     /**
-     * PICs a SUPERVISOR may view (read-only): every active PIC, narrowed to
-     * the supervisor's assigned areas if any are set (see
-     * User::restrictedAreaNames()), otherwise every area.
+     * PICs a SUPERVISOR or PIC may view: every active PIC. Only a SUPERVISOR
+     * with assigned areas is narrowed (see User::restrictedAreaNames()).
      *
      * @return Collection<int, User>
      */

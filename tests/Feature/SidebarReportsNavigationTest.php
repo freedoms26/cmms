@@ -16,6 +16,7 @@ test('admin sees a direct sidebar link to every report page, not a hub', functio
     $response->assertSee(route('reports.pm'), false);
     $response->assertSee(route('reports.greasing'), false);
     $response->assertSee(route('reports.oil-audit'), false);
+    $response->assertSee(route('reports.gearbox'), false);
     $response->assertSee(route('reports.sparepart'), false);
     $response->assertSee(route('reports.machine'), false);
     $response->assertSee(route('reports.problem'), false);
@@ -52,6 +53,7 @@ test('oil audit report link is hidden from bul-only roles', function () {
         $response = $this->actingAs($user)->get(route('dashboard'));
 
         $response->assertDontSee(route('reports.oil-audit'), false);
+        $response->assertDontSee(route('reports.gearbox'), false);
     }
 });
 

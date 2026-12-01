@@ -9,6 +9,7 @@ use App\Exports\MachineProblemFindingTemplateExport;
 use App\Exports\MachineProblemTemplateExport;
 use App\Exports\MachineTemplateExport;
 use App\Exports\PMScheduleTemplateExport;
+use App\Exports\PredictiveDataTemplateExport;
 use App\Exports\PredictiveProblemFindingTemplateExport;
 use App\Exports\PredictiveWorkOrderTemplateExport;
 use App\Exports\SmallPmRowTemplateExport;
@@ -104,6 +105,13 @@ class ImportTemplateController extends Controller
                 return Excel::download(
                     new SmallPmScheduleTemplateExport,
                     'small_pm_schedule_import_template.xlsx'
+                );
+
+            case 'predictive-data':
+
+                return Excel::download(
+                    new PredictiveDataTemplateExport,
+                    'predictive_data_import_template.xlsx'
                 );
 
             case 'predictive-work-order':

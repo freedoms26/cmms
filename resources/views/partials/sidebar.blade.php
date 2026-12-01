@@ -65,7 +65,7 @@
         $smallPmRowActive = request()->routeIs('small-pm-rows.*');
         $machineQrActive = request()->routeIs('machine-qr.*');
         $sparepartActive = request()->routeIs('spareparts.*', 'sparepart-injection.*', 'sparepart-planning.*');
-        $reportActive = request()->routeIs('reports.*') || $cameFromReportPm || $cameFromReportMachine;
+        $reportActive = request()->routeIs('reports.*', 'gearbox-records.*', 'gearbox-pm-remarks.*') || $cameFromReportPm || $cameFromReportMachine;
         $userActive = request()->routeIs('users.*');
         $areaActive = request()->routeIs('areas.*');
         $maintenanceRequirementActive = request()->routeIs('machine-maintenance-requirements.*');
@@ -93,6 +93,7 @@
         $reportsPmActive = request()->routeIs('reports.pm') || $cameFromReportPm;
         $reportsGreasingActive = request()->routeIs('reports.greasing');
         $reportsOilAuditActive = request()->routeIs('reports.oil-audit');
+        $reportsGearboxActive = request()->routeIs('reports.gearbox', 'gearbox-records.*', 'gearbox-pm-remarks.*');
         $reportsSparepartActive = request()->routeIs('reports.sparepart');
         $reportsMachineActive = request()->routeIs('reports.machine') || $cameFromReportMachine;
         $reportsProblemActive = request()->routeIs('reports.problem');
@@ -143,7 +144,7 @@
             'icon' => '
             <path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2" />',
             'visible' =>
-            $isAdmin || $isKoordinator || $isSupervisor,
+            $isAdmin || $isKoordinator || $isPic || $isSupervisor,
             ],
             [
             'route' => route('pm-schedules.index'),
@@ -289,6 +290,12 @@
             'label' => 'Oil Audit Report',
             'active' => $reportsOilAuditActive,
             'visible' => $oilAuditReportEligible,
+            ],
+            [
+            'route' => route('reports.gearbox'),
+            'label' => 'Gearbox Report Data',
+            'active' => $reportsGearboxActive,
+            'visible' => $hasWwdArea,
             ],
             [
             'route' => route('reports.sparepart'),

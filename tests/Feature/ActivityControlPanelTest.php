@@ -81,16 +81,17 @@ test('the panel lists activities from every source across all PICs for an ADMIN'
         ->assertSee('Finish');
 });
 
-test('a plain PIC only sees their own activities and no manage actions', function () {
+test('a PIC sees every PICs activities across areas, with no manage actions or availability', function () {
     $me = panelPic('ME PIC');
-    $other = panelPic('OTHER PIC');
+    $other = panelPic('OTHER PIC', 'PIC BUL');
     panelStartedPm($me, 'M-1');
     panelStartedPm($other, 'M-2');
 
     $this->actingAs($me)->get(route('today-activity.index'))
         ->assertOk()
         ->assertSee('M-1')
-        ->assertDontSee('M-2')
+        ->assertSee('M-2')->assertSee('OTHER PIC')
+        ->assertDontSee('PIC Availability')
         ->assertDontSee('manual-activity-open', false)
         ->assertDontSee('Open Fill PM')
         ->assertDontSee('manual-edit-btn', false)
@@ -104,6 +105,15 @@ test('the Active now cards give a PIC no Finish button, only Started Today does'
     $html = $this->actingAs($me)->get(route('today-activity.index'))->assertOk()->getContent();
 
     expect(strpos($html, route('today-activity.finish')))->toBeGreaterThan(strpos($html, 'Started Today'));
+});
+
+test('a PIC gets Finish only on their own row, never on another PICs', function () {
+    $me = panelPic('ME PIC');
+    $other = panelPic('OTHER PIC');
+    panelStartedPm($other, 'M-30');
+
+    $this->actingAs($me)->get(route('today-activity.index'))
+        ->assertOk()->assertSee('M-30')->assertDontSee(route('today-activity.finish'));
 });
 
 test('a PIC can Finish their own activity without changing the PM work', function () {
@@ -286,4 +296,20 @@ test('non-manual rows expose a deep-link to their module screen', function () {
     $this->actingAs($admin)->get(route('today-activity.index'))
         ->assertOk()
         ->assertSee(route('pm-schedules.edit', $pm->id), false);
+});
+
+test('a PIC gets the Today\'s Activity link in the sidebar', function () {
+    $this->actingAs(panelPic('MENU PIC'))->get(route('dashboard'))
+        ->assertOk()->assertSee(route('today-activity.index'), false);
+});
+
+test('Started Today shows the time an activity was finished', function () {
+    $pic = panelPic('TIME PIC');
+    $pm = panelStartedPm($pic, 'M-40');
+
+    $this->travelTo(now()->setTime(13, 47));
+    $this->actingAs($pic)->post(route('today-activity.finish'), finishPayload('PM', (string) $pm->id, $pic))
+        ->assertSessionHas('success');
+
+    $this->actingAs($pic)->get(route('today-activity.index'))->assertOk()->assertSee('13:47');
 });

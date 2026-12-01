@@ -6,6 +6,9 @@ use App\Http\Controllers\CostReportController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DashboardGuestController;
 use App\Http\Controllers\EmailNotificationSettingController;
+use App\Http\Controllers\GearboxPmRemarkController;
+use App\Http\Controllers\GearboxRecordController;
+use App\Http\Controllers\GearboxReportController;
 use App\Http\Controllers\GreasingController;
 use App\Http\Controllers\GreasingReportController;
 use App\Http\Controllers\GroupController;
@@ -27,6 +30,7 @@ use App\Http\Controllers\PMReportController;
 use App\Http\Controllers\PMScheduleController;
 use App\Http\Controllers\PMStatusBoardController;
 use App\Http\Controllers\PredictiveController;
+use App\Http\Controllers\PredictiveDataController;
 use App\Http\Controllers\PredictiveOptionController;
 use App\Http\Controllers\ProblemReportController;
 use App\Http\Controllers\ProfileController;
@@ -157,6 +161,9 @@ Route::middleware([
     Route::get('/maintenance-intelligence/sparepart-analyst', [\App\Http\Controllers\MaintenanceIntelligence\SparepartAnalystController::class, 'index'])->name('maintenance-intelligence.sparepart-analyst');
     Route::post('/maintenance-intelligence/sparepart-analyst/run', [\App\Http\Controllers\MaintenanceIntelligence\SparepartAnalystController::class, 'run'])->name('maintenance-intelligence.sparepart-analyst.run');
     Route::get('/maintenance-intelligence/sparepart-analyst/{run}/export', [\App\Http\Controllers\MaintenanceIntelligence\SparepartAnalystController::class, 'export'])->name('maintenance-intelligence.sparepart-analyst.export')->whereNumber('run');
+
+    Route::get('/maintenance-intelligence/problem-predictor', [\App\Http\Controllers\MaintenanceIntelligence\ProblemPredictorController::class, 'index'])->name('maintenance-intelligence.problem-predictor');
+    Route::post('/maintenance-intelligence/problem-predictor/run', [\App\Http\Controllers\MaintenanceIntelligence\ProblemPredictorController::class, 'run'])->name('maintenance-intelligence.problem-predictor.run');
 
     // Virtual Maintenance Environment management (ADMIN only, inside MIC).
     Route::get('/maintenance-intelligence/vme', [\App\Http\Controllers\MaintenanceIntelligence\VmeAdminController::class, 'index'])->name('maintenance-intelligence.vme');
@@ -393,6 +400,15 @@ Route::middleware([
     Route::delete('/oil-audits/{oilAudit}/follow-up', [OilAuditController::class, 'destroyFollowUp'])->name('oil-audits.follow-up.destroy');
 
     Route::get('/reports/oil-audit', [OilAuditReportController::class, 'index'])->name('reports.oil-audit');
+    Route::get('/reports/gearbox', [GearboxReportController::class, 'index'])->name('reports.gearbox');
+});
+
+// Manual rows and PM row remarks of Gearbox Report Data (WWD-only). The prefix is deliberately not
+// `reports.`, which RoleMiddleware would open to SUPERVISOR for GET.
+Route::middleware(['auth', 'role:ADMIN,KOORDINATOR,PIC', 'area:WWD'])->group(function () {
+    Route::resource('gearbox-records', GearboxRecordController::class)->except(['index', 'show']);
+    Route::get('/gearbox-pm-remarks/{pmSchedule}/edit', [GearboxPmRemarkController::class, 'edit'])->name('gearbox-pm-remarks.edit');
+    Route::put('/gearbox-pm-remarks/{pmSchedule}', [GearboxPmRemarkController::class, 'update'])->name('gearbox-pm-remarks.update');
 });
 
 // Action Predictive (Vibration / Air Leaked WOs + dashboard). Every role that
@@ -414,6 +430,12 @@ Route::middleware(['auth', 'role:ADMIN,KOORDINATOR,PIC,SUPERVISOR'])->prefix('pr
     Route::post('/work-orders/{workOrder}/claim', [PredictiveController::class, 'claim'])->name('claim')->whereNumber('workOrder');
     Route::post('/work-orders/{workOrder}/action', [PredictiveController::class, 'storeAction'])->name('action')->whereNumber('workOrder');
     Route::post('/work-orders/{workOrder}/reopen', [PredictiveController::class, 'reopen'])->name('reopen')->whereNumber('workOrder');
+
+    // Data Predictive tab. The list is predictive.index?tab=data.
+    Route::post('/data', [PredictiveDataController::class, 'store'])->name('data.store');
+    Route::post('/data/import', [PredictiveDataController::class, 'import'])->name('data.import');
+    Route::put('/data/{data}', [PredictiveDataController::class, 'update'])->name('data.update')->whereNumber('data');
+    Route::delete('/data/{data}', [PredictiveDataController::class, 'destroy'])->name('data.destroy')->whereNumber('data');
 });
 
 // Predictive Problem / Finding master (one list per category and area).

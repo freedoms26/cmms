@@ -9,8 +9,8 @@
         $historyUrl = fn ($machineNumber) => route('oil-audits.history', [$machineNumber, 'from' => 'report', 'return' => request()->getQueryString() ?? '']);
         $maxProblemTotal = (int) $problemFrequency->max('total');
         $maxRepeat = (int) $repeatFindingMachines->max('events');
-        // Fixed colour per finding slot (validated categorical palette, same order as OilAudit::FINDING_OPTIONS).
-        $findingPalette = ['Kapstan 1' => '#2a78d6', 'Kapstan 2' => '#eb6834', 'Kapstan 3' => '#1baf7a', 'Kapstan 4' => '#eda100', 'Mainshaft' => '#e87ba4', 'Innershaft' => '#008300'];
+        // Fixed colour per finding slot (validated categorical palette); plain 'Innershaft' is data saved before the 1/2 split.
+        $findingPalette = ['Kapstan 1' => '#2a78d6', 'Kapstan 2' => '#eb6834', 'Kapstan 3' => '#1baf7a', 'Kapstan 4' => '#eda100', 'Mainshaft' => '#e87ba4', 'Innershaft 1' => '#008300', 'Innershaft 2' => '#4a3aa7', 'Innershaft' => '#e34948'];
         $findingColor = fn ($name) => $findingPalette[$name] ?? ($name === 'Lainnya' ? '#8a94a6' : '#c3cad5');
         $findingChart = $findingFrequency->map(fn ($row) => ['finding' => $row->finding, 'total' => $row->total, 'percent' => $row->percent, 'color' => $findingColor($row->finding)])->values();
         $weekRangeLabel = $weekAudit['start']->format('d M').' - '.$weekAudit['end']->format('d M Y');
