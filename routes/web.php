@@ -253,11 +253,12 @@ Route::middleware(['auth', 'role:ADMIN,KOORDINATOR,PIC,SUPERVISOR'])->group(func
         ->name('pm-schedules.scan.resolve');
 });
 
-// Kedisiplinan PIC: ADMIN/KOORDINATOR full access, SUPERVISOR read-only
-// (RoleMiddleware treats both the `reports.` prefix and any `.index`-named
-// route as GET-only for SUPERVISOR), PIC excluded entirely from both routes.
+// Kedisiplinan PIC: ADMIN/KOORDINATOR full access (view + inline edit on the
+// same page), SUPERVISOR read-only (RoleMiddleware treats the `reports.`
+// prefix as GET-only for SUPERVISOR), PIC excluded entirely from both
+// routes. The report page itself (reports.pic-discipline) is also where
+// manual items are edited inline — see PicDisciplineReportController.
 Route::middleware(['auth', 'role:ADMIN,KOORDINATOR,SUPERVISOR'])->group(function () {
-    Route::get('/pic-discipline/entries', [PicDisciplineEntryController::class, 'index'])->name('pic-discipline.entries.index');
     Route::get('/reports/pic-discipline', [PicDisciplineReportController::class, 'index'])->name('reports.pic-discipline');
     Route::get('/reports/pic-discipline/export', [PicDisciplineReportController::class, 'export'])->name('reports.pic-discipline.export');
 });

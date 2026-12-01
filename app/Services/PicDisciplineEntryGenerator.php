@@ -46,8 +46,16 @@ class PicDisciplineEntryGenerator
                 $entry->completed_date = PMChecklist::where('pm_schedule_id', $pmSchedule->id)
                     ->oldest('created_at')
                     ->value('created_at');
-            } elseif (! $entry->exists) {
+            } else {
                 $entry->source = PicDisciplineEntry::SOURCE_MANUAL;
+
+                // Default a manual item to "done the same day as the PM"
+                // (on time) unless a human has already recorded a real
+                // completion date via the UI — recorded_by being set means
+                // someone touched it, so their input is never overwritten.
+                if ($entry->recorded_by === null) {
+                    $entry->completed_date = $actualDate->toDateString();
+                }
             }
 
             // Re-run for every entry (new or existing) so a shifted due_date

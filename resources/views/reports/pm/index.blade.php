@@ -113,70 +113,71 @@
         @if ($schedules->isEmpty())
             <x-ui.empty-state title="No PM data found." description="Change the filters, or reset them to see every PM Schedule record." />
         @else
-            {{-- Desktop table. Keep this list first: infinite scroll matches lists by key and position. --}}
-            <div class="card hidden overflow-hidden md:block">
-                <div class="relative overflow-x-auto">
-                    <table class="data-table min-w-full">
-                        <thead>
+            {{-- Own scroll box so the section below stays reachable. The infinite-scroll footer must stay
+                 inside it: outside, it never moves as rows are added and pages would keep loading. --}}
+            <div class="max-h-[70dvh] overflow-auto md:max-h-[32rem] md:rounded-card md:border md:border-border md:bg-surface"
+                role="region" aria-label="PM Schedule records" tabindex="0">
+                {{-- Desktop table. Keep this list first: infinite scroll matches lists by key and position. --}}
+                <table class="data-table hidden min-w-full md:table">
+                    <thead class="[&_th]:sticky [&_th]:top-0 [&_th]:z-10 [&_th]:shadow-[0_1px_0_var(--color-border)] [&_th:last-child]:z-20">
+                        <tr>
+                            <th scope="col">Plan Date</th>
+                            <th scope="col">Action Date</th>
+                            <th scope="col">Area</th>
+                            <th scope="col">Machine Number</th>
+                            <th scope="col">Machine Type</th>
+                            <th scope="col">Order Number</th>
+                            <th scope="col">PIC</th>
+                            <th scope="col">Due Date</th>
+                            <th scope="col">Status</th>
+                            <th scope="col" class="sticky right-0 bg-surface-sunken"><span class="sr-only">Action</span></th>
+                        </tr>
+                    </thead>
+                    <tbody data-infinite-list="schedules">
+                        @foreach ($schedules as $pm)
                             <tr>
-                                <th scope="col">Plan Date</th>
-                                <th scope="col">Action Date</th>
-                                <th scope="col">Area</th>
-                                <th scope="col">Machine Number</th>
-                                <th scope="col">Machine Type</th>
-                                <th scope="col">Order Number</th>
-                                <th scope="col">PIC</th>
-                                <th scope="col">Due Date</th>
-                                <th scope="col">Status</th>
-                                <th scope="col" class="sticky right-0 bg-surface-sunken"><span class="sr-only">Action</span></th>
+                                <td class="whitespace-nowrap">{{ $fmt($pm->plan_date) }}</td>
+                                <td class="whitespace-nowrap">{{ $fmt($pm->actual_date) }}</td>
+                                <td>{{ $pm->area }}</td>
+                                <td class="whitespace-nowrap font-semibold text-text">{{ $pm->machine_number }}</td>
+                                <td>{{ $pm->machine_type }}</td>
+                                <td class="whitespace-nowrap">{{ $pm->order_number ?: '-' }}</td>
+                                <td>{{ $pm->pic ? \Illuminate\Support\Str::title(strtolower($pm->pic)) : '-' }}</td>
+                                <td class="whitespace-nowrap">{{ $fmt($pm->due_date) }}</td>
+                                <td>@include('pm-schedules.partials.status-badge', ['status' => $pm->status])</td>
+                                <td class="sticky right-0 bg-surface text-right shadow-[-10px_0_10px_-10px_rgb(15_23_42/0.25)]">
+                                    <x-ui.button size="sm" variant="outline" href="{{ $detailUrl($pm) }}">View</x-ui.button>
+                                </td>
                             </tr>
-                        </thead>
-                        <tbody data-infinite-list="schedules">
-                            @foreach ($schedules as $pm)
-                                <tr>
-                                    <td class="whitespace-nowrap">{{ $fmt($pm->plan_date) }}</td>
-                                    <td class="whitespace-nowrap">{{ $fmt($pm->actual_date) }}</td>
-                                    <td>{{ $pm->area }}</td>
-                                    <td class="whitespace-nowrap font-semibold text-text">{{ $pm->machine_number }}</td>
-                                    <td>{{ $pm->machine_type }}</td>
-                                    <td class="whitespace-nowrap">{{ $pm->order_number ?: '-' }}</td>
-                                    <td>{{ $pm->pic ? \Illuminate\Support\Str::title(strtolower($pm->pic)) : '-' }}</td>
-                                    <td class="whitespace-nowrap">{{ $fmt($pm->due_date) }}</td>
-                                    <td>@include('pm-schedules.partials.status-badge', ['status' => $pm->status])</td>
-                                    <td class="sticky right-0 bg-surface text-right shadow-[-10px_0_10px_-10px_rgb(15_23_42/0.25)]">
-                                        <x-ui.button size="sm" variant="outline" href="{{ $detailUrl($pm) }}">View</x-ui.button>
-                                    </td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-            </div>
+                        @endforeach
+                    </tbody>
+                </table>
 
-            {{-- Phone cards (below md). Second list with the same key. --}}
-            <div class="space-y-3 md:hidden" data-infinite-list="schedules">
-                @foreach ($schedules as $pm)
-                    <article class="card min-w-0 p-4">
-                        <div class="flex items-start justify-between gap-3">
-                            <div class="min-w-0">
-                                <h2 class="break-words text-base font-semibold text-text">{{ $pm->machine_number }}</h2>
-                                <p class="text-sm text-text-muted">{{ $pm->machine_type }} · {{ $pm->area }}</p>
+                {{-- Phone cards (below md). Second list with the same key. --}}
+                <div class="space-y-3 md:hidden" data-infinite-list="schedules">
+                    @foreach ($schedules as $pm)
+                        <article class="card min-w-0 p-4">
+                            <div class="flex items-start justify-between gap-3">
+                                <div class="min-w-0">
+                                    <h2 class="break-words text-base font-semibold text-text">{{ $pm->machine_number }}</h2>
+                                    <p class="text-sm text-text-muted">{{ $pm->machine_type }} · {{ $pm->area }}</p>
+                                </div>
+                                @include('pm-schedules.partials.status-badge', ['status' => $pm->status])
                             </div>
-                            @include('pm-schedules.partials.status-badge', ['status' => $pm->status])
-                        </div>
-                        <dl class="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 border-t border-border pt-3 text-sm">
-                            <div><dt class="text-xs text-text-muted">Order Number</dt><dd class="break-words font-medium text-text">{{ $pm->order_number ?: '-' }}</dd></div>
-                            <div><dt class="text-xs text-text-muted">PIC</dt><dd class="font-medium text-text">{{ $pm->pic ? \Illuminate\Support\Str::title(strtolower($pm->pic)) : '-' }}</dd></div>
-                            <div><dt class="text-xs text-text-muted">Plan Date</dt><dd class="font-medium text-text">{{ $fmt($pm->plan_date) }}</dd></div>
-                            <div><dt class="text-xs text-text-muted">Due Date</dt><dd class="font-medium text-text">{{ $fmt($pm->due_date) }}</dd></div>
-                            <div><dt class="text-xs text-text-muted">Action Date</dt><dd class="font-medium text-text">{{ $fmt($pm->actual_date) }}</dd></div>
-                        </dl>
-                        <x-ui.button variant="outline" class="mt-3 w-full" href="{{ $detailUrl($pm) }}">View</x-ui.button>
-                    </article>
-                @endforeach
-            </div>
+                            <dl class="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 border-t border-border pt-3 text-sm">
+                                <div><dt class="text-xs text-text-muted">Order Number</dt><dd class="break-words font-medium text-text">{{ $pm->order_number ?: '-' }}</dd></div>
+                                <div><dt class="text-xs text-text-muted">PIC</dt><dd class="font-medium text-text">{{ $pm->pic ? \Illuminate\Support\Str::title(strtolower($pm->pic)) : '-' }}</dd></div>
+                                <div><dt class="text-xs text-text-muted">Plan Date</dt><dd class="font-medium text-text">{{ $fmt($pm->plan_date) }}</dd></div>
+                                <div><dt class="text-xs text-text-muted">Due Date</dt><dd class="font-medium text-text">{{ $fmt($pm->due_date) }}</dd></div>
+                                <div><dt class="text-xs text-text-muted">Action Date</dt><dd class="font-medium text-text">{{ $fmt($pm->actual_date) }}</dd></div>
+                            </dl>
+                            <x-ui.button variant="outline" class="mt-3 w-full" href="{{ $detailUrl($pm) }}">View</x-ui.button>
+                        </article>
+                    @endforeach
+                </div>
 
-            <x-infinite-scroll :paginator="$schedules" key="schedules" />
+                <x-infinite-scroll :paginator="$schedules" key="schedules" class="sticky left-0" />
+            </div>
         @endif
 
         @include('reports.partials.forecast-note', ['title' => 'Forecasting / Predictive Maintenance', 'text' => 'Predicted problems, spareparts, and confidence per machine will appear here once available. Not implemented yet.'])

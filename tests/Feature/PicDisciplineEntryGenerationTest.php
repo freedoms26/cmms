@@ -100,7 +100,7 @@ test('fill pm entry is breach when the checklist is saved more than 5 days after
     expect($entry->status)->toBe(PicDisciplineEntry::STATUS_BREACH);
 });
 
-test('manual item types start pending with no completed date', function () {
+test('manual item types default to completed on the action date, achieved', function () {
     $machine = pdMachine();
     $pm = pdPmSchedule($machine, ['actual_date' => now()->toDateString()]);
     $checklistItem = pdChecklistItem($machine->machine_type);
@@ -113,8 +113,30 @@ test('manual item types start pending with no completed date', function () {
     $entry = PicDisciplineEntry::where('pm_schedule_id', $pm->id)->where('item_type_id', $manualType->id)->first();
 
     expect($entry->source)->toBe(PicDisciplineEntry::SOURCE_MANUAL);
-    expect($entry->completed_date)->toBeNull();
-    expect($entry->status)->toBe(PicDisciplineEntry::STATUS_PENDING);
+    expect($entry->completed_date->toDateString())->toBe($pm->actual_date);
+    expect($entry->status)->toBe(PicDisciplineEntry::STATUS_ACHIEVED);
+});
+
+test('a manually recorded completion date is never overwritten by a later re-save', function () {
+    $machine = pdMachine();
+    $pm = pdPmSchedule($machine, ['actual_date' => now()->toDateString()]);
+    $checklistItem = pdChecklistItem($machine->machine_type);
+
+    $service = app(PMChecklistSaveService::class);
+    $service->save($pm, [['machine_checklist_id' => $checklistItem->id, 'check' => 'YES']]);
+
+    $manualType = PicDisciplineItemType::where('code', 'PASANG_TAG')->first();
+    $entry = PicDisciplineEntry::where('pm_schedule_id', $pm->id)->where('item_type_id', $manualType->id)->first();
+
+    // Simulate a human correcting it via PicDisciplineEntryController::update().
+    $entry->completed_date = now()->addDays(10)->toDateString();
+    $entry->recorded_by = User::factory()->admin()->create()->id;
+    $entry->recomputeStatus();
+    $entry->save();
+
+    $service->save($pm->fresh(), [['machine_checklist_id' => $checklistItem->id, 'check' => 'YES']]);
+
+    expect($entry->fresh()->completed_date->toDateString())->toBe(now()->addDays(10)->toDateString());
 });
 
 test('re-saving the checklist does not duplicate discipline entries', function () {

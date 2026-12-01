@@ -123,67 +123,68 @@
         @if ($usages->isEmpty())
             <x-ui.empty-state title="No Sparepart Usage data found." description="Change the filters, or reset them to see every usage." />
         @else
-            {{-- Desktop table. Keep this list first: infinite scroll matches lists by key and position. --}}
-            <div class="card hidden overflow-hidden md:block">
-                <div class="relative overflow-x-auto">
-                    <table class="data-table min-w-full">
-                        <thead>
+            {{-- Own scroll box. The infinite-scroll footer must stay inside it: outside, it never moves
+                 as rows are added and pages would keep loading. --}}
+            <div class="max-h-[70dvh] overflow-auto md:max-h-[32rem] md:rounded-card md:border md:border-border md:bg-surface"
+                role="region" aria-label="Sparepart Usage records" tabindex="0">
+                {{-- Desktop table. Keep this list first: infinite scroll matches lists by key and position. --}}
+                <table class="data-table hidden min-w-full md:table">
+                    <thead class="[&_th]:sticky [&_th]:top-0 [&_th]:z-10 [&_th]:shadow-[0_1px_0_var(--color-border)]">
+                        <tr>
+                            <th scope="col">Date</th>
+                            <th scope="col">Area</th>
+                            <th scope="col">Machine</th>
+                            <th scope="col">Order Number</th>
+                            <th scope="col">Material Number</th>
+                            <th scope="col">Description</th>
+                            <th scope="col" class="text-right">Qty</th>
+                            <th scope="col">Unit</th>
+                            <th scope="col" class="text-right">Price</th>
+                            <th scope="col" class="text-right">Total Cost</th>
+                        </tr>
+                    </thead>
+                    <tbody data-infinite-list="usages">
+                        @foreach ($usages as $row)
                             <tr>
-                                <th scope="col">Date</th>
-                                <th scope="col">Area</th>
-                                <th scope="col">Machine</th>
-                                <th scope="col">Order Number</th>
-                                <th scope="col">Material Number</th>
-                                <th scope="col">Description</th>
-                                <th scope="col" class="text-right">Qty</th>
-                                <th scope="col">Unit</th>
-                                <th scope="col" class="text-right">Price</th>
-                                <th scope="col" class="text-right">Total Cost</th>
+                                <td class="whitespace-nowrap">{{ $fmt($row->actual_date) }}</td>
+                                <td>{{ $row->area }}</td>
+                                <td class="whitespace-nowrap font-semibold text-text">{{ $row->machine_number }}</td>
+                                <td class="whitespace-nowrap">{{ $row->order_number ?: '-' }}</td>
+                                <td class="whitespace-nowrap">{{ $row->material_number }}</td>
+                                <td class="min-w-48">{{ $row->description }}</td>
+                                <td class="text-right tabular-nums">{{ $row->qty }}</td>
+                                <td>{{ $row->unit ?: '-' }}</td>
+                                <td class="whitespace-nowrap text-right tabular-nums">{{ $usd($row->price) }}</td>
+                                <td class="whitespace-nowrap text-right font-semibold tabular-nums text-text">{{ $usd(($row->qty ?? 0) * ($row->price ?? 0)) }}</td>
                             </tr>
-                        </thead>
-                        <tbody data-infinite-list="usages">
-                            @foreach ($usages as $row)
-                                <tr>
-                                    <td class="whitespace-nowrap">{{ $fmt($row->actual_date) }}</td>
-                                    <td>{{ $row->area }}</td>
-                                    <td class="whitespace-nowrap font-semibold text-text">{{ $row->machine_number }}</td>
-                                    <td class="whitespace-nowrap">{{ $row->order_number ?: '-' }}</td>
-                                    <td class="whitespace-nowrap">{{ $row->material_number }}</td>
-                                    <td class="min-w-48">{{ $row->description }}</td>
-                                    <td class="text-right tabular-nums">{{ $row->qty }}</td>
-                                    <td>{{ $row->unit ?: '-' }}</td>
-                                    <td class="whitespace-nowrap text-right tabular-nums">{{ $usd($row->price) }}</td>
-                                    <td class="whitespace-nowrap text-right font-semibold tabular-nums text-text">{{ $usd(($row->qty ?? 0) * ($row->price ?? 0)) }}</td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-            </div>
+                        @endforeach
+                    </tbody>
+                </table>
 
-            {{-- Phone cards (below md). Second list with the same key. --}}
-            <div class="space-y-3 md:hidden" data-infinite-list="usages">
-                @foreach ($usages as $row)
-                    <article class="card min-w-0 p-4">
-                        <div class="flex items-start justify-between gap-3">
-                            <div class="min-w-0">
-                                <h2 class="text-base font-semibold text-text">{{ $row->material_number }}</h2>
-                                <p class="break-words text-sm text-text-muted">{{ $row->description }}</p>
+                {{-- Phone cards (below md). Second list with the same key. --}}
+                <div class="space-y-3 md:hidden" data-infinite-list="usages">
+                    @foreach ($usages as $row)
+                        <article class="card min-w-0 p-4">
+                            <div class="flex items-start justify-between gap-3">
+                                <div class="min-w-0">
+                                    <h2 class="text-base font-semibold text-text">{{ $row->material_number }}</h2>
+                                    <p class="break-words text-sm text-text-muted">{{ $row->description }}</p>
+                                </div>
+                                <p class="shrink-0 text-right text-xs text-text-muted">{{ $row->machine_number }}<br>{{ $row->area }}</p>
                             </div>
-                            <p class="shrink-0 text-right text-xs text-text-muted">{{ $row->machine_number }}<br>{{ $row->area }}</p>
-                        </div>
-                        <dl class="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 border-t border-border pt-3 text-sm">
-                            <div><dt class="text-xs text-text-muted">Date</dt><dd class="font-medium text-text">{{ $fmt($row->actual_date) }}</dd></div>
-                            <div><dt class="text-xs text-text-muted">Order Number</dt><dd class="break-words font-medium text-text">{{ $row->order_number ?: '-' }}</dd></div>
-                            <div><dt class="text-xs text-text-muted">Qty / Unit</dt><dd class="font-medium text-text">{{ $row->qty }} {{ $row->unit ?: '-' }}</dd></div>
-                            <div><dt class="text-xs text-text-muted">Price</dt><dd class="font-medium tabular-nums text-text">{{ $usd($row->price) }}</dd></div>
-                            <div class="col-span-2 flex items-baseline justify-between border-t border-border pt-2"><dt class="text-xs text-text-muted">Total</dt><dd class="font-semibold tabular-nums text-text">{{ $usd(($row->qty ?? 0) * ($row->price ?? 0)) }}</dd></div>
-                        </dl>
-                    </article>
-                @endforeach
-            </div>
+                            <dl class="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 border-t border-border pt-3 text-sm">
+                                <div><dt class="text-xs text-text-muted">Date</dt><dd class="font-medium text-text">{{ $fmt($row->actual_date) }}</dd></div>
+                                <div><dt class="text-xs text-text-muted">Order Number</dt><dd class="break-words font-medium text-text">{{ $row->order_number ?: '-' }}</dd></div>
+                                <div><dt class="text-xs text-text-muted">Qty / Unit</dt><dd class="font-medium text-text">{{ $row->qty }} {{ $row->unit ?: '-' }}</dd></div>
+                                <div><dt class="text-xs text-text-muted">Price</dt><dd class="font-medium tabular-nums text-text">{{ $usd($row->price) }}</dd></div>
+                                <div class="col-span-2 flex items-baseline justify-between border-t border-border pt-2"><dt class="text-xs text-text-muted">Total</dt><dd class="font-semibold tabular-nums text-text">{{ $usd(($row->qty ?? 0) * ($row->price ?? 0)) }}</dd></div>
+                            </dl>
+                        </article>
+                    @endforeach
+                </div>
 
-            <x-infinite-scroll :paginator="$usages" key="usages" />
+                <x-infinite-scroll :paginator="$usages" key="usages" class="sticky left-0" />
+            </div>
         @endif
 
         @include('reports.partials.forecast-note', ['title' => 'Forecasting / Predictive Sparepart Needs', 'text' => 'Predicted sparepart needs per machine for the next PM will appear here once available. Not implemented yet.'])

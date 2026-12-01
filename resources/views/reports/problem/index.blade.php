@@ -124,64 +124,65 @@
         @if ($problems->isEmpty())
             <x-ui.empty-state title="No Problem data found." description="Change the filters, or reset them to see every problem." />
         @else
-            {{-- Desktop table. Keep this list first: infinite scroll matches lists by key and position. --}}
-            <div class="card hidden overflow-hidden md:block">
-                <div class="relative overflow-x-auto">
-                    <table class="data-table min-w-full">
-                        <thead>
+            {{-- Own scroll box. The infinite-scroll footer must stay inside it: outside, it never moves
+                 as rows are added and pages would keep loading. --}}
+            <div class="max-h-[70dvh] overflow-auto md:max-h-[32rem] md:rounded-card md:border md:border-border md:bg-surface"
+                role="region" aria-label="Problem Analysis records" tabindex="0">
+                {{-- Desktop table. Keep this list first: infinite scroll matches lists by key and position. --}}
+                <table class="data-table hidden min-w-full md:table">
+                    <thead class="[&_th]:sticky [&_th]:top-0 [&_th]:z-10 [&_th]:shadow-[0_1px_0_var(--color-border)]">
+                        <tr>
+                            <th scope="col">Date</th>
+                            <th scope="col">Area</th>
+                            <th scope="col">Machine</th>
+                            <th scope="col">Machine Type</th>
+                            <th scope="col">Order Number</th>
+                            <th scope="col">Problem</th>
+                            <th scope="col">Category</th>
+                            <th scope="col">Severity</th>
+                            <th scope="col">PIC</th>
+                        </tr>
+                    </thead>
+                    <tbody data-infinite-list="problems">
+                        @foreach ($problems as $row)
                             <tr>
-                                <th scope="col">Date</th>
-                                <th scope="col">Area</th>
-                                <th scope="col">Machine</th>
-                                <th scope="col">Machine Type</th>
-                                <th scope="col">Order Number</th>
-                                <th scope="col">Problem</th>
-                                <th scope="col">Category</th>
-                                <th scope="col">Severity</th>
-                                <th scope="col">PIC</th>
+                                <td class="whitespace-nowrap">{{ $fmt($row->actual_date) }}</td>
+                                <td>{{ $row->area }}</td>
+                                <td class="whitespace-nowrap font-semibold text-text">{{ $row->machine_number }}</td>
+                                <td>{{ $row->machine_type }}</td>
+                                <td class="whitespace-nowrap">{{ $row->order_number ?: '-' }}</td>
+                                <td class="min-w-44">{{ $row->problem }}</td>
+                                <td>{{ $row->category ?: '-' }}</td>
+                                <td><x-ui.badge :tone="$severityTone($row->severity)">{{ $row->severity ?: '-' }}</x-ui.badge></td>
+                                <td>{{ $pic($row->pic) }}</td>
                             </tr>
-                        </thead>
-                        <tbody data-infinite-list="problems">
-                            @foreach ($problems as $row)
-                                <tr>
-                                    <td class="whitespace-nowrap">{{ $fmt($row->actual_date) }}</td>
-                                    <td>{{ $row->area }}</td>
-                                    <td class="whitespace-nowrap font-semibold text-text">{{ $row->machine_number }}</td>
-                                    <td>{{ $row->machine_type }}</td>
-                                    <td class="whitespace-nowrap">{{ $row->order_number ?: '-' }}</td>
-                                    <td class="min-w-44">{{ $row->problem }}</td>
-                                    <td>{{ $row->category ?: '-' }}</td>
-                                    <td><x-ui.badge :tone="$severityTone($row->severity)">{{ $row->severity ?: '-' }}</x-ui.badge></td>
-                                    <td>{{ $pic($row->pic) }}</td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-            </div>
+                        @endforeach
+                    </tbody>
+                </table>
 
-            {{-- Phone cards (below md). Second list with the same key. --}}
-            <div class="space-y-3 md:hidden" data-infinite-list="problems">
-                @foreach ($problems as $row)
-                    <article class="card min-w-0 p-4">
-                        <div class="flex items-start justify-between gap-3">
-                            <div class="min-w-0">
-                                <h2 class="break-words text-base font-semibold text-text">{{ $row->machine_number }}</h2>
-                                <p class="text-sm text-text-muted">{{ $row->machine_type }} · {{ $row->area }}</p>
+                {{-- Phone cards (below md). Second list with the same key. --}}
+                <div class="space-y-3 md:hidden" data-infinite-list="problems">
+                    @foreach ($problems as $row)
+                        <article class="card min-w-0 p-4">
+                            <div class="flex items-start justify-between gap-3">
+                                <div class="min-w-0">
+                                    <h2 class="break-words text-base font-semibold text-text">{{ $row->machine_number }}</h2>
+                                    <p class="text-sm text-text-muted">{{ $row->machine_type }} · {{ $row->area }}</p>
+                                </div>
+                                <x-ui.badge :tone="$severityTone($row->severity)" class="shrink-0">{{ $row->severity ?: '-' }}</x-ui.badge>
                             </div>
-                            <x-ui.badge :tone="$severityTone($row->severity)" class="shrink-0">{{ $row->severity ?: '-' }}</x-ui.badge>
-                        </div>
-                        <dl class="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 border-t border-border pt-3 text-sm">
-                            <div><dt class="text-xs text-text-muted">Date</dt><dd class="font-medium text-text">{{ $fmt($row->actual_date) }}</dd></div>
-                            <div><dt class="text-xs text-text-muted">Order Number</dt><dd class="break-words font-medium text-text">{{ $row->order_number ?: '-' }}</dd></div>
-                            <div class="col-span-2"><dt class="text-xs text-text-muted">Problem</dt><dd class="break-words font-medium text-text">{{ $row->problem }} <span class="font-normal text-text-muted">({{ $row->category ?: '-' }})</span></dd></div>
-                            <div><dt class="text-xs text-text-muted">PIC</dt><dd class="font-medium text-text">{{ $pic($row->pic) }}</dd></div>
-                        </dl>
-                    </article>
-                @endforeach
-            </div>
+                            <dl class="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 border-t border-border pt-3 text-sm">
+                                <div><dt class="text-xs text-text-muted">Date</dt><dd class="font-medium text-text">{{ $fmt($row->actual_date) }}</dd></div>
+                                <div><dt class="text-xs text-text-muted">Order Number</dt><dd class="break-words font-medium text-text">{{ $row->order_number ?: '-' }}</dd></div>
+                                <div class="col-span-2"><dt class="text-xs text-text-muted">Problem</dt><dd class="break-words font-medium text-text">{{ $row->problem }} <span class="font-normal text-text-muted">({{ $row->category ?: '-' }})</span></dd></div>
+                                <div><dt class="text-xs text-text-muted">PIC</dt><dd class="font-medium text-text">{{ $pic($row->pic) }}</dd></div>
+                            </dl>
+                        </article>
+                    @endforeach
+                </div>
 
-            <x-infinite-scroll :paginator="$problems" key="problems" />
+                <x-infinite-scroll :paginator="$problems" key="problems" class="sticky left-0" />
+            </div>
         @endif
 
         @include('reports.partials.forecast-note', ['title' => 'Forecasting / Predictive Maintenance', 'text' => 'Likely next problem and frequency per machine will appear here once available. Not implemented yet.'])
