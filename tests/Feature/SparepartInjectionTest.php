@@ -206,7 +206,7 @@ test('all rows of the same order and sap number in one file are summed, whatever
         ->and(siRow(2)->monthLabel())->toBe('October '.now()->year);
 });
 
-test('re-uploading the same file or an overlapping one never adds qty or usage again', function () {
+test('re-uploading the same file or an overlapping one never adds qty or usage again, a different qty replaces it', function () {
     $pm = siPm('ORD-1');
     $pm2 = siPm('ORD-2');
     siPart('SAP-1');
@@ -219,28 +219,43 @@ test('re-uploading the same file or an overlapping one never adds qty or usage a
 
     expect(PMSparepart::count())->toBe(1)->and(PMSparepart::sole()->qty)->toBe(5)
         ->and(siLast()->processed_rows)->toBe(0)->and(siLast()->skipped_rows)->toBe(2)
-        ->and(siRow(2)->reason)->toContain('Sparepart Usage already exists');
+        ->and(siRow(2)->reason)->toContain('Qty sudah sama');
 
     // Overlap: old rows skipped, the new order is applied.
     siImport($admin, array_merge($file, [['November', 'SAP-2', 1, 'ORD-2']]));
     expect(PMSparepart::count())->toBe(2)->and(PMSparepart::where('pm_schedule_id', $pm->id)->sole()->qty)->toBe(5)
         ->and(PMSparepart::where('pm_schedule_id', $pm2->id)->sole()->qty)->toBe(1);
 
-    // A later file with more qty for an already injected order+sparepart is not added on top.
+    // A later file with another qty replaces the injected qty (never added on top).
     siImport($admin, [['December', 'SAP-1', 50, 'ORD-1']]);
-    expect(PMSparepart::where('pm_schedule_id', $pm->id)->sole()->qty)->toBe(5);
+    expect(PMSparepart::where('pm_schedule_id', $pm->id)->sole()->qty)->toBe(50);
 });
 
-test('existing sparepart usage is never overwritten, reduced or re-added', function () {
+test('injected qty replaces existing sparepart usage, bigger or smaller', function () {
     $pm = siPm('ORD-1');
     $part = siPart('SAP-1');
-    $existing = PMSparepart::create(['pm_schedule_id' => $pm->id, 'sparepart_id' => $part->id, 'qty' => 7]);
+    $existing = PMSparepart::create(['pm_schedule_id' => $pm->id, 'sparepart_id' => $part->id, 'qty' => 10]);
+    $admin = siUser('admin');
 
-    siImport(siUser('admin'), [['October', 'SAP-1', 2, 'ORD-1'], ['October', 'SAP-1', 3, 'ORD-1']]);
+    siImport($admin, [['October', 'SAP-1', 15, 'ORD-1']]);
+    expect(PMSparepart::count())->toBe(1)->and($existing->fresh()->qty)->toBe(15)
+        ->and($existing->fresh()->source)->toBe(PMSparepart::SOURCE_WAREHOUSE)
+        ->and(siRow(2)->status)->toBe('PROCESSED')->and(siRow(2)->reason)->toContain('diganti dari 10 menjadi 15')
+        ->and(siLast()->usage_added)->toBe(0)->and(siLast()->processed_rows)->toBe(1);
 
-    expect(PMSparepart::count())->toBe(1)->and($existing->fresh()->qty)->toBe(7)->and($existing->fresh()->source)->toBeNull()
-        ->and(siRow(2)->status)->toBe('SKIPPED')->and(siRow(2)->reason)->toContain('Sparepart Usage already exists')
-        ->and(siLast()->usage_added)->toBe(0);
+    siImport($admin, [['October', 'SAP-1', 2, 'ORD-1'], ['October', 'SAP-1', 3, 'ORD-1']]);
+    expect($existing->fresh()->qty)->toBe(5);
+});
+
+test('injection with the same qty as the existing usage is skipped', function () {
+    $pm = siPm('ORD-1');
+    $part = siPart('SAP-1');
+    PMSparepart::create(['pm_schedule_id' => $pm->id, 'sparepart_id' => $part->id, 'qty' => 7]);
+
+    siImport(siUser('admin'), [['October', 'SAP-1', 7, 'ORD-1']]);
+
+    expect(siRow(2)->status)->toBe('SKIPPED')->and(siRow(2)->reason)->toContain('Qty sudah sama')
+        ->and(siLast()->skipped_rows)->toBe(1);
 });
 
 test('a failure rolls back everything so no partial data remains', function () {

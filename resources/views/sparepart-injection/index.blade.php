@@ -31,7 +31,7 @@
                 </div>
                 <p id="si-file-hint" class="form-hint">
                     Columns: Month (month name, e.g. Oktober / October), SAP Number, Qty, Order Number. Qty of rows with the same
-                    Order Number + SAP Number is summed; spareparts already recorded on the PM are skipped.
+                    Order Number + SAP Number is summed. The injected qty replaces any usage already recorded on the PM.
                 </p>
             </form>
         @else

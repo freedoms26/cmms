@@ -16,7 +16,7 @@ use Carbon\Carbon;
  *   - 'check'       -> only Check is rendered/required.
  *   - 'clean'       -> Check AND Clean are rendered/required.
  *   - 'lubrication' -> Check AND Lubrication are rendered/required.
- *   - 'replace'     -> nothing is required (replace/remarks optional).
+ *   - 'replace'     -> Replace must be YES (remarks optional).
  */
 function checklistFieldsSchedule(): PMSchedule
 {
@@ -141,21 +141,34 @@ test('lubrication-type item allowed when both check and lubrication are YES', fu
     expect(app(PMChecklistSaveService::class)->checklistErrors($pm, $rows))->toBe([]);
 });
 
-// --- 'replace'-type items: nothing is mandatory ----------------------------
+// --- 'replace'-type items (REP): Replace must be YES -----------------------
 
-test('replace-type item never blocks save, even with no row submitted at all', function () {
+test('replace-type item blocks save when no row is submitted at all', function () {
     $pm = checklistFieldsSchedule();
     addChecklistMasterItem($pm, 'Gearbox Unit', 'replace');
 
-    expect(app(PMChecklistSaveService::class)->checklistErrors($pm, []))->toBe([]);
+    expect(app(PMChecklistSaveService::class)->checklistErrors($pm, []))
+        ->toBe(['Checklist (1 item belum diisi)']);
 });
 
-test('replace-type item never blocks save even when replace checkbox itself is NO', function () {
+test('replace-type item blocks save when the replace checkbox is NO', function () {
     $pm = checklistFieldsSchedule();
     $item = addChecklistMasterItem($pm, 'Gearbox Unit', 'replace');
 
     $rows = [
-        ['machine_checklist_id' => $item->id, 'replace' => 'NO', 'remarks' => ''],
+        ['machine_checklist_id' => $item->id, 'replace' => 'NO', 'remarks' => 'note only'],
+    ];
+
+    expect(app(PMChecklistSaveService::class)->checklistErrors($pm, $rows))
+        ->toBe(['Checklist (1 item belum diisi)']);
+});
+
+test('replace-type item passes when the replace checkbox is YES', function () {
+    $pm = checklistFieldsSchedule();
+    $item = addChecklistMasterItem($pm, 'Gearbox Unit', 'replace');
+
+    $rows = [
+        ['machine_checklist_id' => $item->id, 'replace' => 'YES', 'remarks' => ''],
     ];
 
     expect(app(PMChecklistSaveService::class)->checklistErrors($pm, $rows))->toBe([]);
@@ -182,11 +195,11 @@ test('counts only unfilled items across a mix of maintenance types', function ()
         ['machine_checklist_id' => $checkItem->id, 'check' => 'YES', 'replace' => 'NO', 'remarks' => ''],
         ['machine_checklist_id' => $cleanItem->id, 'check' => 'YES', 'clean' => 'NO', 'replace' => 'NO', 'remarks' => ''], // unfilled
         ['machine_checklist_id' => $lubeItem->id, 'check' => 'YES', 'lubrication' => 'YES', 'replace' => 'NO', 'remarks' => ''],
-        ['machine_checklist_id' => $replaceItem->id, 'replace' => 'NO', 'remarks' => ''],
+        ['machine_checklist_id' => $replaceItem->id, 'replace' => 'NO', 'remarks' => ''], // unfilled
     ];
 
     expect(app(PMChecklistSaveService::class)->checklistErrors($pm, $rows))
-        ->toBe(['Checklist (1 item belum diisi)']);
+        ->toBe(['Checklist (2 item belum diisi)']);
 });
 
 test('no master items for the machine type means nothing is blocked', function () {

@@ -93,8 +93,7 @@ class PMChecklistSaveService
      * checkboxes are applicable (and even rendered at all — see
      * pm-schedules/checklist.blade.php) depends on the item's
      * maintenance_type:
-     *   - 'replace' items: no mandatory column at all (replace/remarks
-     *     stay fully optional).
+     *   - 'replace' items (REP): Replace must be YES (remarks stay optional).
      *   - 'clean' items: both check AND clean must be YES.
      *   - 'lubrication' items: both check AND lubrication must be YES.
      *   - 'check' items: only check must be YES.
@@ -109,12 +108,19 @@ class PMChecklistSaveService
         );
 
         $unfilled = MachineChecklist::where('machine_type', $pmSchedule->machine_type)
-            ->where('maintenance_type', '!=', 'replace')
             ->get()
             ->reject(function ($item) use ($rowsById) {
                 $row = $rowsById->get($item->id);
 
-                if (! $row || ($row['check'] ?? 'NO') !== 'YES') {
+                if (! $row) {
+                    return false;
+                }
+
+                if ($item->maintenance_type === 'replace') {
+                    return ($row['replace'] ?? 'NO') === 'YES';
+                }
+
+                if (($row['check'] ?? 'NO') !== 'YES') {
                     return false;
                 }
 
