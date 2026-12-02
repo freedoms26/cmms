@@ -26,7 +26,7 @@
                 ['Rows read', $import->total_rows, 'text-text'],
                 ['New transactions processed', $import->processed_rows, 'text-text'],
                 ['Usage added', $import->usage_added, 'text-text'],
-                ['Skipped (duplicate / usage exists)', $import->skipped_rows, $import->skipped_rows > 0 ? 'text-warning-text' : 'text-text'],
+                ['Skipped (qty already the same)', $import->skipped_rows, $import->skipped_rows > 0 ? 'text-warning-text' : 'text-text'],
                 ['Failed / invalid', $import->failed_rows, $import->failed_rows > 0 ? 'text-danger' : 'text-text'],
             ] as [$label, $value, $color])
                 <div @class(['flex flex-col-reverse justify-end gap-1 bg-surface p-4', 'col-span-2 md:col-span-1' => $loop->last])>

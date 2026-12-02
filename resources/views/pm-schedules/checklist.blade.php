@@ -109,7 +109,7 @@
             <section aria-labelledby="checklist-heading">
                 <div class="mb-3 flex flex-wrap items-baseline justify-between gap-2">
                     <h2 id="checklist-heading" class="font-signage text-xl font-semibold text-text">Checklist</h2>
-                    <p class="text-sm text-text-muted">Tick each action done. Items marked <x-ui.badge tone="danger">REP</x-ui.badge> need a replacement.</p>
+                    <p class="text-sm text-text-muted">Tick each action done. Items marked <x-ui.badge tone="danger">REP</x-ui.badge> must have Replace ticked before saving.</p>
                 </div>
 
                 {{-- md and up: a table whose header stays in view while the page scrolls (overflow-clip, not

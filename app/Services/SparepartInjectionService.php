@@ -20,10 +20,12 @@ use InvalidArgumentException;
  * Per row, in this order (first match decides the outcome):
  *  1. invalid format (Month name, Qty, ...)  -> FAILED
  *  2. Order Number / SAP Number not matched  -> FAILED (never guessed)
- *  3. usage for that PM+sparepart exists     -> SKIPPED (never overwritten;
- *     this is also what makes re-uploading a file a no-op)
- *  4. otherwise Qty of all remaining rows with the same Order+SAP is summed
- *     into ONE pm_spareparts row (marked source=WAREHOUSE) -> PROCESSED
+ *  3. Qty of all remaining rows with the same Order+SAP is summed and
+ *     becomes the PM's usage for that sparepart. The warehouse issue is the
+ *     source of truth:
+ *       - no usage yet        -> new pm_spareparts row (source=WAREHOUSE)
+ *       - usage with another qty -> qty is replaced (source=WAREHOUSE)
+ *       - usage with the same qty -> SKIPPED (makes re-uploading a no-op)
  *
  * Month is informational only (the month the warehouse issue happened; the
  * year is the upload year). There is deliberately no per-row duplicate key.
@@ -169,22 +171,39 @@ class SparepartInjectionService
 
         $existing = PMSparepart::whereIn('pm_schedule_id', collect($groups)->map(fn ($g) => $lines[$g[0]]['pm_id'])->unique()->all())
             ->get()
-            ->mapWithKeys(fn ($u) => [$u->pm_schedule_id.'-'.$u->sparepart_id => true]);
+            ->keyBy(fn ($u) => $u->pm_schedule_id.'-'.$u->sparepart_id);
 
         $usageAdded = 0;
 
         foreach ($groups as $groupKey => $indexes) {
-            if ($existing->has($groupKey)) {
+            $first = $lines[$indexes[0]];
+            $total = array_sum(array_map(fn ($i) => $lines[$i]['qty'], $indexes));
+            $current = $existing->get($groupKey);
+
+            if ($current) {
+                if ((int) $current->qty === $total) {
+                    foreach ($indexes as $i) {
+                        $lines[$i]['status'] = SparepartInjectionRow::SKIPPED;
+                        $lines[$i]['reason'] = "Qty sudah sama dengan Sparepart Usage di PM ({$total})";
+                    }
+
+                    continue;
+                }
+
+                $before = (int) $current->qty;
+                $current->update([
+                    'qty' => $total,
+                    'source' => PMSparepart::SOURCE_WAREHOUSE,
+                    'injection_import_id' => $import->id,
+                ]);
+
                 foreach ($indexes as $i) {
-                    $lines[$i]['status'] = SparepartInjectionRow::SKIPPED;
-                    $lines[$i]['reason'] = 'Sparepart Usage already exists on this PM Schedule (left as it was)';
+                    $lines[$i]['status'] = SparepartInjectionRow::PROCESSED;
+                    $lines[$i]['reason'] = "Qty diganti dari {$before} menjadi {$total}";
                 }
 
                 continue;
             }
-
-            $first = $lines[$indexes[0]];
-            $total = array_sum(array_map(fn ($i) => $lines[$i]['qty'], $indexes));
 
             PMSparepart::create([
                 'pm_schedule_id' => $first['pm_id'],
