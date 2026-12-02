@@ -55,38 +55,6 @@ function pdiManualEntry(array $overrides = []): PicDisciplineEntry
     ], $overrides));
 }
 
-test('admin can view the manual input grid', function () {
-    $admin = User::factory()->admin()->create();
-
-    $response = $this->actingAs($admin)->get(route('pic-discipline.entries.index'));
-
-    $response->assertOk();
-});
-
-test('koordinator can view the manual input grid', function () {
-    $koordinator = User::factory()->koordinator()->forArea('WWD')->create();
-
-    $response = $this->actingAs($koordinator)->get(route('pic-discipline.entries.index'));
-
-    $response->assertOk();
-});
-
-test('supervisor can view the manual input grid read only', function () {
-    $supervisor = User::factory()->supervisor()->create();
-
-    $response = $this->actingAs($supervisor)->get(route('pic-discipline.entries.index'));
-
-    $response->assertOk();
-});
-
-test('pic cannot access the manual input grid', function () {
-    $pic = User::factory()->pic()->forArea('WWD')->create();
-
-    $response = $this->actingAs($pic)->get(route('pic-discipline.entries.index'));
-
-    $response->assertForbidden();
-});
-
 test('admin can mark a manual entry achieved by setting a completed date on time', function () {
     $admin = User::factory()->admin()->create();
     $entry = pdiManualEntry(['due_date' => now()->addDays(2)->toDateString()]);

@@ -18,6 +18,7 @@
     <div class="space-y-5">
         <x-ui.page-header title="PM Schedule" description="Find a machine's PM, then start it, fill it, or assign a PIC.">
             <x-slot:actions>
+                <x-ui.button variant="success" href="{{ route('pm-schedules.scan') }}">Scan QR (Fill PM)</x-ui.button>
                 <x-ui.button variant="outline" href="{{ route('reports.pm') }}">View Report</x-ui.button>
                 @if ($canImport)
                     <x-ui.button variant="outline" href="{{ route('pm-schedules.export', request()->query()) }}">Export Excel</x-ui.button>

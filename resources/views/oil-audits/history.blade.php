@@ -135,15 +135,20 @@
                                         </details>
                                     @endif
                                 </div>
-                                @if ($audit->condition === 'PANTAU' && $audit->followUp)
-                                    <x-ui.badge tone="success">Action recorded</x-ui.badge>
-                                @elseif (! $audit->needsFollowUp())
-                                    <x-ui.badge>No follow-up needed</x-ui.badge>
-                                @elseif ($audit->followUp)
-                                    <x-ui.badge tone="success">Follow-up done</x-ui.badge>
-                                @else
-                                    <x-ui.badge tone="warning">PIC action needed</x-ui.badge>
-                                @endif
+                                <div class="flex flex-wrap items-center gap-2 sm:justify-end">
+                                    @if ($audit->followUp?->gearbox_problem === 'YES')
+                                        <x-ui.badge tone="info">Gearbox problem</x-ui.badge>
+                                    @endif
+                                    @if ($audit->condition === 'PANTAU' && $audit->followUp)
+                                        <x-ui.badge tone="success">Action recorded</x-ui.badge>
+                                    @elseif (! $audit->needsFollowUp())
+                                        <x-ui.badge>No follow-up needed</x-ui.badge>
+                                    @elseif ($audit->followUp)
+                                        <x-ui.badge tone="success">Follow-up done</x-ui.badge>
+                                    @else
+                                        <x-ui.badge tone="warning">PIC action needed</x-ui.badge>
+                                    @endif
+                                </div>
                             </div>
 
                             @if ($audit->canReceiveAction())

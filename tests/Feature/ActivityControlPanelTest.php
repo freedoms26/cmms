@@ -81,18 +81,66 @@ test('the panel lists activities from every source across all PICs for an ADMIN'
         ->assertSee('Finish');
 });
 
-test('a plain PIC only sees their own activities and no manage actions', function () {
+test('a PIC sees every PICs activities across areas, with no manage actions or availability', function () {
     $me = panelPic('ME PIC');
-    $other = panelPic('OTHER PIC');
+    $other = panelPic('OTHER PIC', 'PIC BUL');
     panelStartedPm($me, 'M-1');
     panelStartedPm($other, 'M-2');
 
     $this->actingAs($me)->get(route('today-activity.index'))
         ->assertOk()
         ->assertSee('M-1')
-        ->assertDontSee('M-2')
+        ->assertSee('M-2')->assertSee('OTHER PIC')
+        ->assertDontSee('PIC Availability')
         ->assertDontSee('manual-activity-open', false)
-        ->assertDontSee(route('today-activity.finish'));
+        ->assertDontSee('Open Fill PM')
+        ->assertDontSee('manual-edit-btn', false)
+        ->assertSee(route('today-activity.finish'));
+});
+
+test('the Active now cards give a PIC no Finish button, only Started Today does', function () {
+    $me = panelPic('CARD PIC');
+    panelStartedPm($me, 'M-1');
+
+    $html = $this->actingAs($me)->get(route('today-activity.index'))->assertOk()->getContent();
+
+    expect(strpos($html, route('today-activity.finish')))->toBeGreaterThan(strpos($html, 'Started Today'));
+});
+
+test('a PIC gets Finish only on their own row, never on another PICs', function () {
+    $me = panelPic('ME PIC');
+    $other = panelPic('OTHER PIC');
+    panelStartedPm($other, 'M-30');
+
+    $this->actingAs($me)->get(route('today-activity.index'))
+        ->assertOk()->assertSee('M-30')->assertDontSee(route('today-activity.finish'));
+});
+
+test('a PIC can Finish their own activity without changing the PM work', function () {
+    $pic = panelPic('OWN PIC');
+    $pm = panelStartedPm($pic, 'M-20');
+
+    $this->actingAs($pic)
+        ->post(route('today-activity.finish'), finishPayload('PM', (string) $pm->id, $pic))
+        ->assertRedirect()->assertSessionHas('success');
+
+    expect(ActivityMonitorClosure::first()->closed_by_user_id)->toBe($pic->id)
+        ->and($pm->fresh()->status)->toBe('IN_PROGRESS');
+
+    $this->actingAs($pic)->get(route('today-activity.index'))
+        ->assertOk()->assertSee('FINISHED')->assertDontSee(route('today-activity.finish'));
+});
+
+test('a PIC cannot Finish another PICs activity by borrowing its source key', function () {
+    $actor = panelPic('SNEAKY PIC');
+    $owner = panelPic('OWNER PIC');
+    $pm = panelStartedPm($owner, 'M-21');
+
+    $this->actingAs($actor)
+        ->post(route('today-activity.finish'), finishPayload('PM', (string) $pm->id, $actor))
+        ->assertSessionHas('warning');
+
+    expect(ActivityMonitorClosure::count())->toBe(0);
 });
 
 test('a koordinator only sees / manages PICs in their own area', function () {
@@ -186,7 +234,7 @@ test('Finish is idempotent', function () {
     expect(ActivityMonitorClosure::count())->toBe(1);
 });
 
-test('Finish is ADMIN / KOORDINATOR only and area-scoped', function () {
+test('Finish is refused for another PIC and for a koordinator outside the area', function () {
     $picActor = panelPic('PIC ACTOR');
     $koorBul = User::factory()->create([...roleAttributes('KOORDINATOR BUL'), 'is_active' => true]);
     $wwdPic = panelPic('WWD TARGET', 'PIC WWD');
@@ -248,4 +296,20 @@ test('non-manual rows expose a deep-link to their module screen', function () {
     $this->actingAs($admin)->get(route('today-activity.index'))
         ->assertOk()
         ->assertSee(route('pm-schedules.edit', $pm->id), false);
+});
+
+test('a PIC gets the Today\'s Activity link in the sidebar', function () {
+    $this->actingAs(panelPic('MENU PIC'))->get(route('dashboard'))
+        ->assertOk()->assertSee(route('today-activity.index'), false);
+});
+
+test('Started Today shows the time an activity was finished', function () {
+    $pic = panelPic('TIME PIC');
+    $pm = panelStartedPm($pic, 'M-40');
+
+    $this->travelTo(now()->setTime(13, 47));
+    $this->actingAs($pic)->post(route('today-activity.finish'), finishPayload('PM', (string) $pm->id, $pic))
+        ->assertSessionHas('success');
+
+    $this->actingAs($pic)->get(route('today-activity.index'))->assertOk()->assertSee('13:47');
 });

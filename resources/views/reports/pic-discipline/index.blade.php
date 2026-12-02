@@ -7,10 +7,12 @@
         $fullWidth = true;
         $label = 'text-xs font-medium text-text-muted';
         $cell = fn ($data) => $data ?? ['achieved' => 0, 'breach' => 0, 'percentage' => 0.0];
+        $tone = fn ($percent) => $percent >= 90 ? 'success' : ($percent >= 75 ? 'warning' : 'danger');
+        $fmt = fn ($d) => $d ? \Carbon\Carbon::parse($d)->format('d-m-Y') : '-';
     @endphp
 
     <div class="space-y-5">
-        <x-ui.page-header title="PIC Discipline Report" description="Kedisiplinan PIC melengkapi administrasi PM — Pasang Tag, Fill PM, Checklist Kertas, WO Process, Create WO Rep, Closing WO SAP — per quarter." />
+        <x-ui.page-header title="PIC Discipline Report" description="Kedisiplinan PIC melengkapi administrasi PM — Pasang Tag, Fill PM, Checklist Kertas, WO Process, Create WO Rep, Closing WO SAP — per quarter. Buka tiap item untuk lihat detail dan isi tanggal selesai." />
 
         <form method="GET" class="card flex flex-col gap-3 p-4 sm:flex-row sm:flex-wrap sm:items-end">
             @if ($isAdmin)
@@ -56,52 +58,89 @@
             </div>
         </form>
 
+        @if (! $canEdit)
+            <x-ui.alert tone="info">Mode lihat saja (read-only) — hanya ADMIN dan KOORDINATOR yang bisa mengisi tanggal selesai item manual.</x-ui.alert>
+        @endif
+
         @if ($pics->isEmpty())
             <x-ui.empty-state title="Belum ada data." description="Belum ada PM Schedule yang selesai pada periode Q{{ $selectedQuarter }} {{ $selectedYear }} ini." />
         @else
             @foreach ($pics as $pic)
-                @php
-                    $average = $cell($overall[$pic->id] ?? null);
-                @endphp
+                @php $average = $cell($overall[$pic->id] ?? null); @endphp
                 <div class="card overflow-hidden">
                     <div class="flex items-center justify-between gap-3 border-b border-border p-4">
                         <h2 class="font-semibold text-text">{{ \Illuminate\Support\Str::title(strtolower($pic->name)) }}</h2>
                         <div class="flex items-center gap-2 text-sm">
                             <span class="{{ $label }}">Average</span>
-                            <x-ui.badge tone="{{ $average['percentage'] >= 90 ? 'success' : ($average['percentage'] >= 75 ? 'warning' : 'danger') }}">
+                            <x-ui.badge
+                                tone="{{ $tone($average['percentage']) }}"
+                                class="pd-average-badge"
+                                data-pic-id="{{ $pic->id }}"
+                                data-achieved="{{ $average['achieved'] }}"
+                                data-breach="{{ $average['breach'] }}"
+                            >
                                 {{ $average['percentage'] }}%
                             </x-ui.badge>
                         </div>
                     </div>
-                    <div class="relative overflow-x-auto">
-                        <table class="data-table min-w-full">
-                            <thead>
-                                <tr>
-                                    <th scope="col">Item</th>
-                                    <th scope="col">Achieved (A)</th>
-                                    <th scope="col">Breach (B)</th>
-                                    <th scope="col">%</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach ($itemTypes as $itemType)
-                                    @php $row = $cell($perItem[$pic->id][$itemType->id] ?? null); @endphp
-                                    <tr>
-                                        <td class="font-medium text-text">{{ $itemType->name }}</td>
-                                        <td>{{ $row['achieved'] }}</td>
-                                        <td>{{ $row['breach'] }}</td>
-                                        <td>
-                                            <x-ui.badge tone="{{ $row['percentage'] >= 90 ? 'success' : ($row['percentage'] >= 75 ? 'warning' : 'danger') }}">
-                                                {{ $row['percentage'] }}%
-                                            </x-ui.badge>
-                                        </td>
-                                    </tr>
-                                @endforeach
-                            </tbody>
-                        </table>
+                    <div class="divide-y divide-border">
+                        @foreach ($itemTypes as $itemType)
+                            @php
+                                $row = $cell($perItem[$pic->id][$itemType->id] ?? null);
+                                $itemEntries = $detail[$pic->id][$itemType->id] ?? collect();
+                            @endphp
+                            <details data-pic-id="{{ $pic->id }}" data-item-id="{{ $itemType->id }}">
+                                <summary class="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm marker:content-none">
+                                    <span class="font-medium text-text">{{ $itemType->name }}</span>
+                                    <span class="flex items-center gap-2 text-xs text-text-muted">
+                                        <span class="pd-item-achieved">{{ $row['achieved'] }}</span>A ·
+                                        <span class="pd-item-breach">{{ $row['breach'] }}</span>B ·
+                                        <x-ui.badge tone="{{ $tone($row['percentage']) }}" class="pd-item-percent-badge">
+                                            <span class="pd-item-percent">{{ $row['percentage'] }}</span>%
+                                        </x-ui.badge>
+                                    </span>
+                                </summary>
+                                <div class="overflow-x-auto border-t border-border">
+                                    @if ($itemEntries->isEmpty())
+                                        <p class="p-4 text-sm text-text-muted">Belum ada PM Schedule pada periode ini.</p>
+                                    @else
+                                        <table class="data-table min-w-full">
+                                            <thead>
+                                                <tr>
+                                                    <th scope="col">Machine Number</th>
+                                                    <th scope="col">Action Date</th>
+                                                    <th scope="col">Due Date</th>
+                                                    <th scope="col">Completed</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                @foreach ($itemEntries as $entry)
+                                                    <tr>
+                                                        <td class="whitespace-nowrap font-semibold text-text">{{ $entry->pmSchedule?->machine_number ?? '-' }}</td>
+                                                        <td class="whitespace-nowrap">{{ $fmt($entry->pmSchedule?->actual_date) }}</td>
+                                                        <td class="whitespace-nowrap">{{ $fmt($entry->due_date) }}</td>
+                                                        <td>
+                                                            @include('pic-discipline.entries.partials.entry-cell', [
+                                                                'entry' => $entry,
+                                                                'canEdit' => $canEdit,
+                                                                'showInput' => ! $itemType->is_auto,
+                                                            ])
+                                                        </td>
+                                                    </tr>
+                                                @endforeach
+                                            </tbody>
+                                        </table>
+                                    @endif
+                                </div>
+                            </details>
+                        @endforeach
                     </div>
                 </div>
             @endforeach
         @endif
     </div>
+
+    @if ($canEdit)
+        @include('pic-discipline.entries.partials.entry-script', ['baseUrl' => '/pic-discipline/entries'])
+    @endif
 @endsection

@@ -22,13 +22,14 @@ use Illuminate\View\View;
  * For ADMIN / KOORDINATOR it shows every activity started today across ALL
  * of their PICs and ALL sources (PM, Greasing, Oil Audit, Oil Audit Action,
  * Manual) — read from ActiveActivityResolver, area-scoped. A plain PIC sees
- * only their own.
+ * every active PIC's activities across all areas, without PIC Availability.
  *
- * Actions (ADMIN / KOORDINATOR, area-scoped, server-side authorized):
- *  - Finish — available on EVERY activity. It only writes an
+ * Actions (server-side authorized; ADMIN / KOORDINATOR are area-scoped):
+ *  - Finish: every activity for ADMIN / KOORDINATOR, only their own for a PIC.
+ *    It only writes an
  *    activity_monitor_closures row so the activity leaves /monitor; it never
  *    changes the source module's status / dates / completion.
- *  - Edit — Manual Activity only (its own name / location / start time).
+ *  - Edit (ADMIN / KOORDINATOR): Manual Activity only (its own name / location / start time).
  *  - PM / Greasing / Oil Audit / Oil Audit Action also get a deep-link to
  *    the module's own screen for the real work.
  */
@@ -40,14 +41,10 @@ class TodayActivityController extends Controller
     {
         $user = $request->user();
         $canManage = $user->isAdmin() || $user->isKoordinator();
-        $canViewAll = $canManage || $user->isSupervisor();
+        $showAvailability = $canManage || $user->isSupervisor();
         $resolver = app(ActiveActivityResolver::class);
 
-        $pics = match (true) {
-            $canManage => $this->assignablePics($user),
-            $user->isSupervisor() => $this->viewablePics($user),
-            default => collect([$user]),
-        };
+        $pics = $canManage ? $this->assignablePics($user) : $this->viewablePics($user);
 
         $inactiveByUser = PicAvailability::query()
             ->whereIn('user_id', $pics->pluck('id'))
@@ -92,7 +89,7 @@ class TodayActivityController extends Controller
             'activeRows' => $rows->where('isActive', true)->values(),
             'picStatuses' => $picStatuses,
             'canManage' => $canManage,
-            'canViewAll' => $canViewAll,
+            'showAvailability' => $showAvailability,
             'assignablePics' => $canManage ? $availablePics : collect(),
             'inactiveReasons' => PicAvailability::REASONS,
         ]);
@@ -192,7 +189,7 @@ class TodayActivityController extends Controller
     public function finishActivity(Request $request): RedirectResponse
     {
         $actor = $request->user();
-        abort_unless($actor->isAdmin() || $actor->isKoordinator(), 403);
+        abort_unless($actor->isAdmin() || $actor->isKoordinator() || $actor->isPic(), 403);
 
         $validated = $request->validate([
             'source' => ['required', Rule::in(['PM', 'GREASING', 'SMALL_PM', 'OIL_AUDIT', 'OIL_AUDIT_ACTION', 'PREDICTIVE', 'MANUAL'])],
@@ -200,7 +197,15 @@ class TodayActivityController extends Controller
             'pic_user_id' => ['required', 'integer'],
         ]);
 
-        $target = $this->authorizedTarget($actor, (int) $validated['pic_user_id']);
+        $picUserId = (int) $validated['pic_user_id'];
+
+        if ($actor->isPic()) {
+            // Match on account id: PM and Greasing store the PIC by name, which is not proof of identity.
+            abort_unless($picUserId === $actor->id, 403, 'You may only finish your own activities.');
+            $target = $actor;
+        } else {
+            $target = $this->authorizedTarget($actor, $picUserId);
+        }
 
         // Only close something that is genuinely one of this PIC's activities today.
         $resolver = app(ActiveActivityResolver::class);
@@ -349,9 +354,8 @@ class TodayActivityController extends Controller
     }
 
     /**
-     * PICs a SUPERVISOR may view (read-only): every active PIC, narrowed to
-     * the supervisor's assigned areas if any are set (see
-     * User::restrictedAreaNames()), otherwise every area.
+     * PICs a SUPERVISOR or PIC may view: every active PIC. Only a SUPERVISOR
+     * with assigned areas is narrowed (see User::restrictedAreaNames()).
      *
      * @return Collection<int, User>
      */

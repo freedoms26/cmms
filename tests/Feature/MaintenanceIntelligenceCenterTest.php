@@ -8,7 +8,8 @@ it('lets an admin open the page and see the landing link', function () {
     $this->actingAs($admin)->get('/maintenance-intelligence')
         ->assertOk()
         ->assertSee('Maintenance Intelligence Center')
-        ->assertSee('AI Sparepart Analyst');
+        ->assertSee('AI Sparepart Analyst')
+        ->assertSee(route('maintenance-intelligence.problem-predictor'), false);
 
     $this->actingAs($admin)->get('/')
         ->assertOk()

@@ -35,7 +35,8 @@
                         </select>
                     </div>
                 @endif
-                <x-ui.button variant="outline" href="{{ route('qr.scan') }}">Scan QR</x-ui.button>
+                <x-ui.button variant="outline" href="{{ route('qr.scan') }}">Scan QR (History)</x-ui.button>
+                <x-ui.button variant="success" href="{{ route('pm-schedules.scan') }}">Scan QR (Fill PM)</x-ui.button>
                 <x-ui.button href="{{ route('pm-schedules.index') }}">Open PM Schedule</x-ui.button>
             </x-slot:actions>
         </x-ui.page-header>

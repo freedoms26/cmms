@@ -9,7 +9,7 @@ use Maatwebsite\Excel\Concerns\ShouldAutoSize;
  * Template for Action Predictive > Import WO. Area and Machine Type are not
  * columns: they come from the Machine Master by Machine Number. Due Date is not
  * a column either: it is always calculated as Date + 14 days. Date accepts
- * YYYY-MM-DD or DD-MM-YYYY.
+ * DD-MM-YY, DD-MM-YYYY or YYYY-MM-DD.
  */
 class PredictiveWorkOrderTemplateExport implements FromArray, ShouldAutoSize
 {

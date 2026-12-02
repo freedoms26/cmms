@@ -106,6 +106,67 @@ test('pic cannot access the pic discipline report export', function () {
     $response->assertForbidden();
 });
 
+test('manual item entries render an editable date input, auto item entries render read only text', function () {
+    $admin = User::factory()->admin()->create();
+    $pic = User::factory()->pic()->forArea('WWD')->create();
+    $machine = prMachine();
+
+    $fillPmType = PicDisciplineItemType::firstOrCreate(
+        ['code' => PicDisciplineItemType::CODE_FILL_PM],
+        ['name' => 'Fill PM', 'is_auto' => true, 'grace_days' => 5, 'sort_order' => 2]
+    );
+    $pmForAuto = prPmSchedule($machine);
+    $autoEntry = PicDisciplineEntry::create([
+        'pm_schedule_id' => $pmForAuto->id,
+        'item_type_id' => $fillPmType->id,
+        'pic_user_id' => $pic->id,
+        'due_date' => now()->toDateString(),
+        'completed_date' => now()->toDateString(),
+        'status' => PicDisciplineEntry::STATUS_ACHIEVED,
+        'source' => 'AUTO',
+    ]);
+
+    $manualEntry = prEntry($pic, $machine, 'PASANG_TAG', PicDisciplineEntry::STATUS_PENDING);
+
+    $response = $this->actingAs($admin)->get(route('reports.pic-discipline'));
+    $content = $response->getContent();
+
+    // The auto entry never gets an <input> at all, regardless of role.
+    expect($content)->not->toContain('data-id="'.$autoEntry->id.'"');
+    expect($content)->toContain($autoEntry->completed_date->format('d-m-Y'));
+
+    // The manual entry does, and admin (canEdit) gets it enabled.
+    preg_match('/<input[^>]*data-id="'.$manualEntry->id.'"[^>]*>/', $content, $matches);
+    expect($matches)->not->toBeEmpty();
+    expect($matches[0])->not->toContain('disabled');
+});
+
+test('supervisor sees the manual item input disabled (read only)', function () {
+    $supervisor = User::factory()->supervisor()->create();
+    $pic = User::factory()->pic()->forArea('WWD')->create();
+    $machine = prMachine();
+    $manualEntry = prEntry($pic, $machine, 'PASANG_TAG', PicDisciplineEntry::STATUS_PENDING);
+
+    $response = $this->actingAs($supervisor)->get(route('reports.pic-discipline'));
+    $content = $response->getContent();
+
+    preg_match('/<input[^>]*data-id="'.$manualEntry->id.'"[^>]*>/', $content, $matches);
+    expect($matches)->not->toBeEmpty();
+    expect($matches[0])->toContain('disabled');
+});
+
+test('report detail row shows the machine number for each pm schedule instance', function () {
+    $admin = User::factory()->admin()->create();
+    $pic = User::factory()->pic()->forArea('WWD')->create();
+    $machine = prMachine(['machine_number' => 'MC-UNIQUE-123']);
+    prEntry($pic, $machine, 'WO_PROCESS', PicDisciplineEntry::STATUS_ACHIEVED);
+
+    $response = $this->actingAs($admin)->get(route('reports.pic-discipline'));
+
+    $response->assertOk();
+    $response->assertSee('MC-UNIQUE-123');
+});
+
 test('admin can export the pic discipline report to excel', function () {
     Excel::fake();
 

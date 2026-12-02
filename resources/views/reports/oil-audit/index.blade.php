@@ -9,8 +9,8 @@
         $historyUrl = fn ($machineNumber) => route('oil-audits.history', [$machineNumber, 'from' => 'report', 'return' => request()->getQueryString() ?? '']);
         $maxProblemTotal = (int) $problemFrequency->max('total');
         $maxRepeat = (int) $repeatFindingMachines->max('events');
-        // Fixed colour per finding slot (validated categorical palette, same order as OilAudit::FINDING_OPTIONS).
-        $findingPalette = ['Kapstan 1' => '#2a78d6', 'Kapstan 2' => '#eb6834', 'Kapstan 3' => '#1baf7a', 'Kapstan 4' => '#eda100', 'Mainshaft' => '#e87ba4', 'Innershaft' => '#008300'];
+        // Fixed colour per finding slot (validated categorical palette); plain 'Innershaft' is data saved before the 1/2 split.
+        $findingPalette = ['Kapstan 1' => '#2a78d6', 'Kapstan 2' => '#eb6834', 'Kapstan 3' => '#1baf7a', 'Kapstan 4' => '#eda100', 'Mainshaft' => '#e87ba4', 'Innershaft 1' => '#008300', 'Innershaft 2' => '#4a3aa7', 'Innershaft' => '#e34948'];
         $findingColor = fn ($name) => $findingPalette[$name] ?? ($name === 'Lainnya' ? '#8a94a6' : '#c3cad5');
         $findingChart = $findingFrequency->map(fn ($row) => ['finding' => $row->finding, 'total' => $row->total, 'percent' => $row->percent, 'color' => $findingColor($row->finding)])->values();
         $weekRangeLabel = $weekAudit['start']->format('d M').' - '.$weekAudit['end']->format('d M Y');
@@ -171,66 +171,67 @@
         @if ($machines->isEmpty())
             <x-ui.empty-state title="No machines found." description="Change the filters, or reset them to see every machine in scope." />
         @else
-            {{-- Desktop table. Keep this list first: infinite scroll matches lists by key and position. --}}
-            <div class="card hidden overflow-hidden md:block">
-                <div class="relative overflow-x-auto">
-                    <table class="data-table min-w-full">
-                        <thead>
+            {{-- Own scroll box. The infinite-scroll footer must stay inside it: outside, it never moves
+                 as rows are added and pages would keep loading. --}}
+            <div class="max-h-[70dvh] overflow-auto md:max-h-[32rem] md:rounded-card md:border md:border-border md:bg-surface"
+                role="region" aria-label="Machine audit records" tabindex="0">
+                {{-- Desktop table. Keep this list first: infinite scroll matches lists by key and position. --}}
+                <table class="data-table hidden min-w-full md:table">
+                    <thead class="[&_th]:sticky [&_th]:top-0 [&_th]:z-10 [&_th]:shadow-[0_1px_0_var(--color-border)] [&_th:last-child]:z-20">
+                        <tr>
+                            <th scope="col">Machine Number</th>
+                            <th scope="col">Machine Type</th>
+                            <th scope="col">Area</th>
+                            <th scope="col">Latest Audit Condition</th>
+                            <th scope="col">Latest Audit Date</th>
+                            <th scope="col">PIC</th>
+                            <th scope="col">Follow-up Status</th>
+                            <th scope="col" class="sticky right-0 bg-surface-sunken"><span class="sr-only">Action</span></th>
+                        </tr>
+                    </thead>
+                    <tbody data-infinite-list="machines">
+                        @foreach ($machines as $machine)
+                            @php($audit = $machine->latestOilAudit)
                             <tr>
-                                <th scope="col">Machine Number</th>
-                                <th scope="col">Machine Type</th>
-                                <th scope="col">Area</th>
-                                <th scope="col">Latest Audit Condition</th>
-                                <th scope="col">Latest Audit Date</th>
-                                <th scope="col">PIC</th>
-                                <th scope="col">Follow-up Status</th>
-                                <th scope="col" class="sticky right-0 bg-surface-sunken"><span class="sr-only">Action</span></th>
+                                <td class="whitespace-nowrap font-semibold text-text">{{ $machine->machine_number }}</td>
+                                <td>{{ $machine->machine_type }}</td>
+                                <td>{{ $machine->area }}</td>
+                                <td>@include('reports.oil-audit.partials.condition', ['audit' => $audit])</td>
+                                <td class="whitespace-nowrap">{{ $audit ? $audit->audited_at->format('d-m-Y') : '-' }}</td>
+                                <td>{{ $audit->audited_by_name ?? '-' }}</td>
+                                <td>@include('reports.oil-audit.partials.follow-up', ['audit' => $audit])</td>
+                                <td class="sticky right-0 bg-surface text-right shadow-[-10px_0_10px_-10px_rgb(15_23_42/0.25)]">
+                                    <x-ui.button size="sm" variant="outline" href="{{ $historyUrl($machine->machine_number) }}">View</x-ui.button>
+                                </td>
                             </tr>
-                        </thead>
-                        <tbody data-infinite-list="machines">
-                            @foreach ($machines as $machine)
-                                @php($audit = $machine->latestOilAudit)
-                                <tr>
-                                    <td class="whitespace-nowrap font-semibold text-text">{{ $machine->machine_number }}</td>
-                                    <td>{{ $machine->machine_type }}</td>
-                                    <td>{{ $machine->area }}</td>
-                                    <td>@include('reports.oil-audit.partials.condition', ['audit' => $audit])</td>
-                                    <td class="whitespace-nowrap">{{ $audit ? $audit->audited_at->format('d-m-Y') : '-' }}</td>
-                                    <td>{{ $audit->audited_by_name ?? '-' }}</td>
-                                    <td>@include('reports.oil-audit.partials.follow-up', ['audit' => $audit])</td>
-                                    <td class="sticky right-0 bg-surface text-right shadow-[-10px_0_10px_-10px_rgb(15_23_42/0.25)]">
-                                        <x-ui.button size="sm" variant="outline" href="{{ $historyUrl($machine->machine_number) }}">View</x-ui.button>
-                                    </td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-            </div>
+                        @endforeach
+                    </tbody>
+                </table>
 
-            {{-- Phone cards (below md). Second list with the same key. --}}
-            <div class="space-y-3 md:hidden" data-infinite-list="machines">
-                @foreach ($machines as $machine)
-                    @php($audit = $machine->latestOilAudit)
-                    <article class="card min-w-0 p-4">
-                        <div class="flex items-start justify-between gap-3">
-                            <div class="min-w-0">
-                                <h2 class="break-words text-base font-semibold text-text">{{ $machine->machine_number }}</h2>
-                                <p class="text-sm text-text-muted">{{ $machine->machine_type }} · {{ $machine->area }}</p>
+                {{-- Phone cards (below md). Second list with the same key. --}}
+                <div class="space-y-3 md:hidden" data-infinite-list="machines">
+                    @foreach ($machines as $machine)
+                        @php($audit = $machine->latestOilAudit)
+                        <article class="card min-w-0 p-4">
+                            <div class="flex items-start justify-between gap-3">
+                                <div class="min-w-0">
+                                    <h2 class="break-words text-base font-semibold text-text">{{ $machine->machine_number }}</h2>
+                                    <p class="text-sm text-text-muted">{{ $machine->machine_type }} · {{ $machine->area }}</p>
+                                </div>
+                                @include('reports.oil-audit.partials.condition', ['audit' => $audit])
                             </div>
-                            @include('reports.oil-audit.partials.condition', ['audit' => $audit])
-                        </div>
-                        <dl class="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 border-t border-border pt-3 text-sm">
-                            <div><dt class="text-xs text-text-muted">Latest Audit Date</dt><dd class="font-medium text-text">{{ $audit ? $audit->audited_at->format('d-m-Y') : '-' }}</dd></div>
-                            <div><dt class="text-xs text-text-muted">PIC</dt><dd class="font-medium text-text">{{ $audit->audited_by_name ?? '-' }}</dd></div>
-                            <div class="col-span-2"><dt class="text-xs text-text-muted">Follow-up Status</dt><dd class="mt-0.5">@include('reports.oil-audit.partials.follow-up', ['audit' => $audit])</dd></div>
-                        </dl>
-                        <x-ui.button variant="outline" class="mt-3 w-full" href="{{ $historyUrl($machine->machine_number) }}">View</x-ui.button>
-                    </article>
-                @endforeach
-            </div>
+                            <dl class="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 border-t border-border pt-3 text-sm">
+                                <div><dt class="text-xs text-text-muted">Latest Audit Date</dt><dd class="font-medium text-text">{{ $audit ? $audit->audited_at->format('d-m-Y') : '-' }}</dd></div>
+                                <div><dt class="text-xs text-text-muted">PIC</dt><dd class="font-medium text-text">{{ $audit->audited_by_name ?? '-' }}</dd></div>
+                                <div class="col-span-2"><dt class="text-xs text-text-muted">Follow-up Status</dt><dd class="mt-0.5">@include('reports.oil-audit.partials.follow-up', ['audit' => $audit])</dd></div>
+                            </dl>
+                            <x-ui.button variant="outline" class="mt-3 w-full" href="{{ $historyUrl($machine->machine_number) }}">View</x-ui.button>
+                        </article>
+                    @endforeach
+                </div>
 
-            <x-infinite-scroll :paginator="$machines" key="machines" />
+                <x-infinite-scroll :paginator="$machines" key="machines" class="sticky left-0" />
+            </div>
         @endif
     </div>
 

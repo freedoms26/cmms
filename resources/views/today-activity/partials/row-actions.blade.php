@@ -1,12 +1,13 @@
-{{-- Actions for one activity row. Params: row, finishConfirm, showFinish (bool). Used by the table and the phone list. --}}
+{{-- Actions for one activity row. Params: row, finishConfirm, showFinish (bool), showManage (bool, default true). Used by the table and the phone list. --}}
 @php($a = $row['activity'])
+@php($showManage ??= true)
 <div class="flex flex-wrap items-center justify-end gap-2">
-    @if ($a->source === 'MANUAL')
+    @if ($showManage && $a->source === 'MANUAL')
         <x-ui.button size="sm" variant="outline" class="manual-edit-btn"
             data-id="{{ $a->recordId }}" data-name="{{ $a->title }}"
             data-machine="{{ $a->machineNumber }}"
             data-started="{{ $a->startedAt->format('Y-m-d\TH:i') }}">Edit</x-ui.button>
-    @elseif ($row['moduleLink'])
+    @elseif ($showManage && $row['moduleLink'])
         <x-ui.button size="sm" variant="outline" href="{{ $row['moduleLink']['url'] }}">{{ $row['moduleLink']['label'] }}</x-ui.button>
     @endif
     @if ($showFinish)

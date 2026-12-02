@@ -18,6 +18,7 @@
             ['Greasing Schedule', 'Import template for greasing schedules', 'greasing-schedule'],
             ['Small PM Rows', 'Import template for Small PM rows and their machines (one line per machine)', 'small-pm-row'],
             ['Small PM Schedule', 'Import template for Small PM schedules (the row column is the row name in Small PM Rows)', 'small-pm-schedule'],
+            ['Predictive Data', 'Import template for the Data Predictive tab. Keep the 12 headers in order. Rows are matched on Machine Number and Date measure. Machine Type comes from Machine Master. A row with Grade Fault and an Order Number creates a WO.', 'predictive-data'],
             ['Predictive Work Order', 'Import template for Vibration and Air Leaked Action Predictive WOs (Order Number, Machine Number, Date, Problem Description). Area and Machine Type come from Machine Master. The Due Date is worked out automatically: Date plus 14 days.', 'predictive-work-order'],
             ['Predictive Problem and Finding', 'Import template for the Problem and Finding choices in the Action Predictive form (Category, Area, Problem, Finding). Category: VIBRATION or AIR_LEAKED. Repeat the Problem on the next line to add another Finding.', 'predictive-problem-finding'],
         ];

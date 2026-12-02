@@ -8,10 +8,19 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class OilAuditFollowUp extends Model
 {
+    /** Only this problem, found on a shaft, counts as a gearbox problem. */
+    public const GEARBOX_PROBLEM = 'Bearing Oblak';
+
+    public static function isGearboxFinding(string $problem, ?string $finding): bool
+    {
+        return $problem === self::GEARBOX_PROBLEM && PMSchedule::matchesGearboxKeyword($finding);
+    }
+
     protected $fillable = [
         'oil_audit_id',
         'refill_oil',
         'full_check',
+        'gearbox_problem',
         'problem',
         'action_taken',
         'pic_user_id',

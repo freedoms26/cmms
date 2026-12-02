@@ -25,7 +25,8 @@
              'Analyse sparepart usage patterns',
              'Recommend sparepart preparation',
          ]],
-        ['name' => 'AI Machine Problem Predictor', 'status' => 'Planned', 'points' => []],
+        ['name' => 'AI Machine Problem Predictor', 'status' => 'Statistical version', 'points' => [],
+         'url' => route('maintenance-intelligence.problem-predictor')],
         ['name' => 'AI Oil Condition Analyst', 'status' => 'Planned', 'points' => []],
         ['name' => 'AI PM Planner', 'status' => 'Planned', 'points' => []],
         ['name' => 'AI Maintenance Performance Analyst', 'status' => 'Planned', 'points' => []],
@@ -69,7 +70,7 @@
     <section class="card p-5 sm:p-6">
         <h2 class="text-lg font-semibold text-text">AI Maintenance Intelligence</h2>
         <p class="mt-1 text-sm text-text-muted">
-            AI agents are an add-on; the CMMS works in full without them. Only AI Sparepart Analyst is under development.
+            AI agents are an add-on; the CMMS works in full without them. AI Sparepart Analyst is under development. AI Machine Problem Predictor runs as a statistical version, without a machine-learning model.
         </p>
 
         @php $first = $agents[0]; @endphp
@@ -93,6 +94,9 @@
                 <div class="rounded-control border border-border p-4">
                     <h3 class="text-sm font-semibold text-text">{{ $agent['name'] }}</h3>
                     <span class="badge badge-neutral mt-2">{{ $agent['status'] }}</span>
+                    @isset($agent['url'])
+                        <a href="{{ $agent['url'] }}" class="btn btn-outline mt-3 flex min-h-11 w-full">Open Problem Predictor</a>
+                    @endisset
                 </div>
             @endforeach
         </div>

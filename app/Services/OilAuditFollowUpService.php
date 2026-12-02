@@ -189,6 +189,7 @@ class OilAuditFollowUpService
     private function syncFollowUpProblems(OilAuditFollowUp $followUp, array $problems): void
     {
         $followUp->problems()->delete();
+        $isGearbox = false;
 
         foreach ($problems as $problem) {
             $problemText = trim((string) ($problem['problem'] ?? ''));
@@ -210,6 +211,11 @@ class OilAuditFollowUpService
             $created->findings()->createMany(
                 $findings->map(fn (string $finding) => ['finding' => $finding])->all()
             );
+
+            $isGearbox = $isGearbox
+                || $findings->contains(fn (string $finding) => OilAuditFollowUp::isGearboxFinding($problemText, $finding));
         }
+
+        $followUp->update(['gearbox_problem' => $isGearbox ? 'YES' : 'NO']);
     }
 }

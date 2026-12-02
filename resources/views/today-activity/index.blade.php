@@ -2,6 +2,7 @@
 
 @php
     $fullWidth = true;
+    $isPic = auth()->user()->isPic();
     $finishConfirm = "return confirm('Remove this activity from the monitor? The underlying work is NOT completed.');";
 @endphp
 
@@ -9,7 +10,7 @@
     <div class="space-y-6">
 
         <x-ui.page-header title="Today's Activity"
-            :description="now()->translatedFormat('l, d F Y') . ($canViewAll ? '' : ' · ' . auth()->user()->name)">
+            :description="now()->translatedFormat('l, d F Y')">
             @if ($canManage)
                 <x-slot:actions>
                     <x-ui.button id="manual-activity-open">
@@ -70,7 +71,7 @@
         </section>
 
         {{-- PIC availability (ADMIN / KOORDINATOR / SUPERVISOR) --}}
-        @if ($canViewAll)
+        @if ($showAvailability)
             <x-ui.card title="PIC Availability" description="Who can take work today." :padded="false">
                 {{-- Phone: one row per PIC, actions under the name. --}}
                 <ul class="divide-y divide-border md:hidden">
@@ -150,9 +151,12 @@
                             </div>
                             <p class="font-medium text-text">{{ $a->displayLabel() }}</p>
                             <p class="text-sm text-text-muted">{{ $a->label }}@if ($a->locationLabel()) · {{ $a->locationLabel() }}@endif</p>
-                            @if ($canManage)
+                            @if ($a->endedAt)
+                                <p class="text-sm text-text-muted">Finish <span class="font-semibold text-text tabular-nums">{{ $a->endedAt->format('H:i') }}</span></p>
+                            @endif
+                            @if ($canManage || ($isPic && $row['pic']->id === auth()->id() && ! $a->isFinished()))
                                 <div class="pt-1 [&>div]:justify-start">
-                                    @include('today-activity.partials.row-actions', ['showFinish' => ! $a->isFinished()])
+                                    @include('today-activity.partials.row-actions', ['showFinish' => ! $a->isFinished(), 'showManage' => $canManage])
                                 </div>
                             @endif
                         </li>
@@ -164,12 +168,13 @@
                         <thead>
                             <tr>
                                 <th scope="col">Start</th>
+                                <th scope="col">Finish</th>
                                 <th scope="col">PIC</th>
                                 <th scope="col">Activity</th>
                                 <th scope="col">Source</th>
                                 <th scope="col">Machine / Location</th>
                                 <th scope="col">Status</th>
-                                @if ($canManage)
+                                @if ($canManage || $isPic)
                                     <th scope="col"><span class="sr-only">Actions</span></th>
                                 @endif
                             </tr>
@@ -179,14 +184,17 @@
                                 @php($a = $row['activity'])
                                 <tr>
                                     <td class="font-semibold tabular-nums">{{ $a->startedAt->format('H:i') }}</td>
+                                    <td class="tabular-nums">{{ $a->endedAt?->format('H:i') ?? '-' }}</td>
                                     <td class="whitespace-nowrap">{{ $row['pic']->name }}</td>
                                     <td>{{ $a->displayLabel() }}</td>
                                     <td class="text-text-muted">{{ $a->label }}</td>
                                     <td>{{ $a->locationLabel() ?: '-' }}</td>
                                     <td>@include('today-activity.partials.status-badge', ['status' => $rowStatus($row)])</td>
-                                    @if ($canManage)
+                                    @if ($canManage || $isPic)
                                         <td class="whitespace-nowrap">
-                                            @include('today-activity.partials.row-actions', ['showFinish' => ! $a->isFinished()])
+                                            @if ($canManage || $row['pic']->id === auth()->id())
+                                                @include('today-activity.partials.row-actions', ['showFinish' => ! $a->isFinished(), 'showManage' => $canManage])
+                                            @endif
                                         </td>
                                     @endif
                                 </tr>

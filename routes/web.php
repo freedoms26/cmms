@@ -6,6 +6,9 @@ use App\Http\Controllers\CostReportController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DashboardGuestController;
 use App\Http\Controllers\EmailNotificationSettingController;
+use App\Http\Controllers\GearboxPmRemarkController;
+use App\Http\Controllers\GearboxRecordController;
+use App\Http\Controllers\GearboxReportController;
 use App\Http\Controllers\GreasingController;
 use App\Http\Controllers\GreasingReportController;
 use App\Http\Controllers\GroupController;
@@ -27,6 +30,7 @@ use App\Http\Controllers\PMReportController;
 use App\Http\Controllers\PMScheduleController;
 use App\Http\Controllers\PMStatusBoardController;
 use App\Http\Controllers\PredictiveController;
+use App\Http\Controllers\PredictiveDataController;
 use App\Http\Controllers\PredictiveOptionController;
 use App\Http\Controllers\ProblemReportController;
 use App\Http\Controllers\ProfileController;
@@ -158,6 +162,9 @@ Route::middleware([
     Route::post('/maintenance-intelligence/sparepart-analyst/run', [\App\Http\Controllers\MaintenanceIntelligence\SparepartAnalystController::class, 'run'])->name('maintenance-intelligence.sparepart-analyst.run');
     Route::get('/maintenance-intelligence/sparepart-analyst/{run}/export', [\App\Http\Controllers\MaintenanceIntelligence\SparepartAnalystController::class, 'export'])->name('maintenance-intelligence.sparepart-analyst.export')->whereNumber('run');
 
+    Route::get('/maintenance-intelligence/problem-predictor', [\App\Http\Controllers\MaintenanceIntelligence\ProblemPredictorController::class, 'index'])->name('maintenance-intelligence.problem-predictor');
+    Route::post('/maintenance-intelligence/problem-predictor/run', [\App\Http\Controllers\MaintenanceIntelligence\ProblemPredictorController::class, 'run'])->name('maintenance-intelligence.problem-predictor.run');
+
     // Virtual Maintenance Environment management (ADMIN only, inside MIC).
     Route::get('/maintenance-intelligence/vme', [\App\Http\Controllers\MaintenanceIntelligence\VmeAdminController::class, 'index'])->name('maintenance-intelligence.vme');
     Route::get('/maintenance-intelligence/vme/ai-runs', [\App\Http\Controllers\MaintenanceIntelligence\VmeAdminController::class, 'aiRuns'])->name('maintenance-intelligence.vme.ai-runs');
@@ -238,11 +245,27 @@ Route::middleware(['auth', 'role:ADMIN,KOORDINATOR'])->group(function () {
     Route::post('/pm-schedules/{pmSchedule}/reopen-edit', [PMScheduleController::class, 'reopenEdit'])->name('pm-schedules.reopen-edit');
 });
 
-// Kedisiplinan PIC: ADMIN/KOORDINATOR full access, SUPERVISOR read-only
-// (RoleMiddleware treats both the `reports.` prefix and any `.index`-named
-// route as GET-only for SUPERVISOR), PIC excluded entirely from both routes.
+// Scan QR -> Fill PM shortcut. All four roles can reach the page; the
+// controller itself gates the actual behavior to PIC with a 403. Registered
+// before the pm-schedules resource below (and before its own later
+// resource registration) so the literal /pm-schedules/scan path isn't
+// swallowed by any {pmSchedule} show route.
+Route::middleware(['auth', 'role:ADMIN,KOORDINATOR,PIC,SUPERVISOR'])->group(function () {
+    Route::get('/pm-schedules/scan', [PMScheduleController::class, 'scan'])->name('pm-schedules.scan');
+    // Constraint allows slashes in the segment so a scanned/pasted full QR
+    // URL (see MachineQrDocx::url()) still reaches the controller to be
+    // normalized, instead of 404ing at the router before it gets there.
+    Route::get('/pm-schedules/scan/{machineNumber}', [PMScheduleController::class, 'scanResolve'])
+        ->where('machineNumber', '.*')
+        ->name('pm-schedules.scan.resolve');
+});
+
+// Kedisiplinan PIC: ADMIN/KOORDINATOR full access (view + inline edit on the
+// same page), SUPERVISOR read-only (RoleMiddleware treats the `reports.`
+// prefix as GET-only for SUPERVISOR), PIC excluded entirely from both
+// routes. The report page itself (reports.pic-discipline) is also where
+// manual items are edited inline — see PicDisciplineReportController.
 Route::middleware(['auth', 'role:ADMIN,KOORDINATOR,SUPERVISOR'])->group(function () {
-    Route::get('/pic-discipline/entries', [PicDisciplineEntryController::class, 'index'])->name('pic-discipline.entries.index');
     Route::get('/reports/pic-discipline', [PicDisciplineReportController::class, 'index'])->name('reports.pic-discipline');
     Route::get('/reports/pic-discipline/export', [PicDisciplineReportController::class, 'export'])->name('reports.pic-discipline.export');
 });
@@ -306,14 +329,11 @@ Route::middleware([
     Route::post('/pm-schedules/{pmSchedule}/assign-pic', [PMScheduleController::class, 'assignPic'])->name('pm-schedules.assign-pic');
     Route::post('/pm-schedules/{pmSchedule}/revert-to-open', [PMScheduleController::class, 'revertToOpen'])->name('pm-schedules.revert-to-open');
 
-    // Manual Activity — start / edit / finish from the Activity Control
+    // Manual Activity — start / edit from the Activity Control
     // Panel. ADMIN / KOORDINATOR only; the controller re-checks the role and
     // area scope. PM / Greasing / Oil Audit are not mutated here.
     Route::post('/today-activity/manual', [TodayActivityController::class, 'storeManual'])->name('today-activity.manual.store');
     Route::patch('/today-activity/manual/{manualActivity}', [TodayActivityController::class, 'updateManual'])->name('today-activity.manual.update');
-    // Finish = remove ANY activity from the monitor (monitoring only, never
-    // completes module work).
-    Route::post('/today-activity/finish', [TodayActivityController::class, 'finishActivity'])->name('today-activity.finish');
     // PIC availability — mark a NOT-STARTED PIC inactive for today / clear it.
     Route::post('/today-activity/inactive', [TodayActivityController::class, 'setInactive'])->name('today-activity.inactive.set');
     Route::delete('/today-activity/inactive/{picAvailability}', [TodayActivityController::class, 'clearInactive'])->name('today-activity.inactive.clear');
@@ -329,6 +349,8 @@ Route::middleware([
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
     Route::get('/today-activity', [TodayActivityController::class, 'index'])->name('today-activity.index');
+    // Monitor-only finish, never completes module work. PIC is limited to their own account in the controller.
+    Route::post('/today-activity/finish', [TodayActivityController::class, 'finishActivity'])->name('today-activity.finish');
 
     Route::get('spareparts', [SparepartController::class, 'index'])->name('spareparts.index');
 
@@ -378,6 +400,15 @@ Route::middleware([
     Route::delete('/oil-audits/{oilAudit}/follow-up', [OilAuditController::class, 'destroyFollowUp'])->name('oil-audits.follow-up.destroy');
 
     Route::get('/reports/oil-audit', [OilAuditReportController::class, 'index'])->name('reports.oil-audit');
+    Route::get('/reports/gearbox', [GearboxReportController::class, 'index'])->name('reports.gearbox');
+});
+
+// Manual rows and PM row remarks of Gearbox Report Data (WWD-only). The prefix is deliberately not
+// `reports.`, which RoleMiddleware would open to SUPERVISOR for GET.
+Route::middleware(['auth', 'role:ADMIN,KOORDINATOR,PIC', 'area:WWD'])->group(function () {
+    Route::resource('gearbox-records', GearboxRecordController::class)->except(['index', 'show']);
+    Route::get('/gearbox-pm-remarks/{pmSchedule}/edit', [GearboxPmRemarkController::class, 'edit'])->name('gearbox-pm-remarks.edit');
+    Route::put('/gearbox-pm-remarks/{pmSchedule}', [GearboxPmRemarkController::class, 'update'])->name('gearbox-pm-remarks.update');
 });
 
 // Action Predictive (Vibration / Air Leaked WOs + dashboard). Every role that
@@ -399,6 +430,12 @@ Route::middleware(['auth', 'role:ADMIN,KOORDINATOR,PIC,SUPERVISOR'])->prefix('pr
     Route::post('/work-orders/{workOrder}/claim', [PredictiveController::class, 'claim'])->name('claim')->whereNumber('workOrder');
     Route::post('/work-orders/{workOrder}/action', [PredictiveController::class, 'storeAction'])->name('action')->whereNumber('workOrder');
     Route::post('/work-orders/{workOrder}/reopen', [PredictiveController::class, 'reopen'])->name('reopen')->whereNumber('workOrder');
+
+    // Data Predictive tab. The list is predictive.index?tab=data.
+    Route::post('/data', [PredictiveDataController::class, 'store'])->name('data.store');
+    Route::post('/data/import', [PredictiveDataController::class, 'import'])->name('data.import');
+    Route::put('/data/{data}', [PredictiveDataController::class, 'update'])->name('data.update')->whereNumber('data');
+    Route::delete('/data/{data}', [PredictiveDataController::class, 'destroy'])->name('data.destroy')->whereNumber('data');
 });
 
 // Predictive Problem / Finding master (one list per category and area).

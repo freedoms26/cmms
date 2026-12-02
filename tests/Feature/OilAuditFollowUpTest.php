@@ -93,11 +93,11 @@ test('create: one problem with many findings', function () {
     $audit = fuAudit(fuMachine());
 
     $this->actingAs($admin)
-        ->post(route('oil-audits.follow-up.store', $audit), fuPayload([['Bearing Oblak', ['Kapstan 1', 'Mainshaft', 'Innershaft']]]))
+        ->post(route('oil-audits.follow-up.store', $audit), fuPayload([['Bearing Oblak', ['Kapstan 1', 'Mainshaft', 'Innershaft 1']]]))
         ->assertRedirect();
 
     expect($audit->followUp->problems->first()->findings->pluck('finding')->all())
-        ->toBe(['Kapstan 1', 'Mainshaft', 'Innershaft']);
+        ->toBe(['Kapstan 1', 'Mainshaft', 'Innershaft 1']);
 });
 
 test('create: many problems each with findings', function () {
@@ -466,7 +466,7 @@ test('update: add a problem and a finding, drop another problem and finding', fu
     $this->actingAs($admin)
         ->put(route('oil-audits.follow-up.update', $audit), fuPayload([
             ['Bocor Oli', ['Kapstan 1']],                  // finding "Mainshaft" removed
-            ['Baut Kendor', ['Kapstan 3', 'Innershaft']],  // brand new problem
+            ['Baut Kendor', ['Kapstan 3', 'Innershaft 1']],  // brand new problem
         ], 'Tindakan baru.'))
         ->assertRedirect();
 
@@ -474,7 +474,7 @@ test('update: add a problem and a finding, drop another problem and finding', fu
 
     expect($followUp->problems->pluck('problem')->all())->toBe(['Bocor Oli', 'Baut Kendor'])
         ->and($followUp->problems[0]->findings->pluck('finding')->all())->toBe(['Kapstan 1'])
-        ->and($followUp->problems[1]->findings->pluck('finding')->all())->toBe(['Kapstan 3', 'Innershaft'])
+        ->and($followUp->problems[1]->findings->pluck('finding')->all())->toBe(['Kapstan 3', 'Innershaft 1'])
         ->and($followUp->action_taken)->toBe('Tindakan baru.');
 
     // Old rows really gone (delete-and-recreate).
@@ -629,4 +629,70 @@ test('non low-priority conditions do not cascade, and already-closed older audit
 
     expect($closed->fresh()->followUp->action_taken)->toBe('Awal')
         ->and($closed->fresh()->followUp->problems()->first()->problem)->toBe('Bocor Oli');
+});
+
+// ---------------------------------------------------------------------------
+// Gearbox flag
+// ---------------------------------------------------------------------------
+
+dataset('gearbox flag cases', [
+    'loose bearing on Mainshaft' => ['Bearing Oblak', 'Mainshaft', 'YES'],
+    'loose bearing on Innershaft 1' => ['Bearing Oblak', 'Innershaft 1', 'YES'],
+    'loose bearing on Innershaft 2' => ['Bearing Oblak', 'Innershaft 2', 'YES'],
+    'loose bearing on a capstan' => ['Bearing Oblak', 'Kapstan 1', 'NO'],
+    'oil leak on Mainshaft' => ['Bocor Oli', 'Mainshaft', 'NO'],
+    'loose bolt on Innershaft 1' => ['Baut Kendor', 'Innershaft 1', 'NO'],
+]);
+
+test('gearbox flag: only a loose bearing on a shaft is flagged', function (string $problem, string $finding, string $flag) {
+    $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+    $audit = fuAudit(fuMachine());
+
+    $this->actingAs($admin)
+        ->post(route('oil-audits.follow-up.store', $audit), fuPayload([[$problem, [$finding]]]))
+        ->assertSessionHasNoErrors();
+
+    expect($audit->followUp()->first()->gearbox_problem)->toBe($flag);
+})->with('gearbox flag cases');
+
+test('gearbox flag: editing the follow-up updates it and history shows the badge', function () {
+    $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+    $machine = fuMachine();
+    $audit = fuAudit($machine);
+
+    $this->actingAs($admin)->post(route('oil-audits.follow-up.store', $audit), fuPayload([
+        ['Bocor Oli', ['Kapstan 1']],
+        ['Bearing Oblak', ['Kapstan 2', 'Mainshaft']],
+    ]));
+    $this->actingAs($admin)->get(route('oil-audits.history', $machine->machine_number))->assertSee('Gearbox problem');
+
+    $this->actingAs($admin)->put(route('oil-audits.follow-up.update', $audit), fuPayload([['Bocor Oli', ['Mainshaft']]]));
+
+    expect($audit->followUp()->first()->gearbox_problem)->toBe('NO');
+    $this->actingAs($admin)->get(route('oil-audits.history', $machine->machine_number))->assertDontSee('Gearbox problem');
+});
+
+test('gearbox flag: plain Innershaft is no longer accepted for new input', function () {
+    $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+    $audit = fuAudit(fuMachine());
+
+    $this->actingAs($admin)
+        ->post(route('oil-audits.follow-up.store', $audit), fuPayload([['Bearing Oblak', ['Innershaft']]]))
+        ->assertSessionHasErrors();
+
+    expect($audit->followUp()->exists())->toBeFalse();
+});
+
+test('gearbox flag: the migration backfills saved follow-ups', function () {
+    $migration = require database_path('migrations/2026_12_04_000000_add_gearbox_problem_to_oil_audit_follow_ups_table.php');
+    // Roll back before seeding: on SQLite, dropping the column afterwards would cascade-delete the problems.
+    $migration->down();
+
+    $oblak = seedFollowUp(fuAudit(fuMachine()), [['Bearing Oblak', ['Innershaft']]]);
+    $leak = seedFollowUp(fuAudit(fuMachine()), [['Bocor Oli', ['Mainshaft']]]);
+
+    $migration->up();
+
+    expect($oblak->fresh()->gearbox_problem)->toBe('YES')
+        ->and($leak->fresh()->gearbox_problem)->toBe('NO');
 });

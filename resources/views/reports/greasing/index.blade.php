@@ -157,55 +157,57 @@
                 <p class="px-4 py-8 text-center text-sm text-text-muted">No greasing schedule found for this period</p>
             @endif
 
-            {{-- Desktop table. Keep this list first: infinite scroll matches lists by key and position. --}}
-            <div @class(['relative hidden overflow-x-auto', 'md:block' => $greasings->isNotEmpty()])>
-                <table class="data-table min-w-full">
-                    <thead>
-                        <tr>
-                            <th scope="col">Action Date</th>
-                            <th scope="col">Group</th>
-                            <th scope="col">Order Number</th>
-                            <th scope="col">PIC</th>
-                            <th scope="col">Status</th>
-                            <th scope="col">Finding</th>
-                        </tr>
-                    </thead>
-                    <tbody data-infinite-list="greasings">
-                        @foreach ($greasings as $greasing)
+            <div class="max-h-[70dvh] overflow-auto md:max-h-[32rem]" role="region" aria-label="Greasing Report records" tabindex="0">
+                {{-- Desktop table. Keep this list first: infinite scroll matches lists by key and position. --}}
+                <div @class(['hidden', 'md:block' => $greasings->isNotEmpty()])>
+                    <table class="data-table min-w-full">
+                        <thead class="[&_th]:sticky [&_th]:top-0 [&_th]:z-10 [&_th]:shadow-[0_1px_0_var(--color-border)]">
                             <tr>
-                                <td class="whitespace-nowrap">{{ $greasing->action_date ? $greasing->action_date->format('d M Y') : '-' }}</td>
-                                <td class="font-semibold text-text">{{ $greasing->group->name ?? '-' }}</td>
-                                <td class="whitespace-nowrap">{{ $greasing->order_number ?? '-' }}</td>
-                                <td>{{ $greasing->pic ?? '-' }}</td>
-                                <td>@include('greasings.partials.status-badge', ['status' => $greasing->status])</td>
-                                <td><x-ui.badge :tone="$greasing->findings_count > 0 ? 'warning' : 'neutral'">{{ $findingLabel($greasing->findings_count) }}</x-ui.badge></td>
+                                <th scope="col">Action Date</th>
+                                <th scope="col">Group</th>
+                                <th scope="col">Order Number</th>
+                                <th scope="col">PIC</th>
+                                <th scope="col">Status</th>
+                                <th scope="col">Finding</th>
                             </tr>
-                        @endforeach
-                    </tbody>
-                </table>
-            </div>
+                        </thead>
+                        <tbody data-infinite-list="greasings">
+                            @foreach ($greasings as $greasing)
+                                <tr>
+                                    <td class="whitespace-nowrap">{{ $greasing->action_date ? $greasing->action_date->format('d M Y') : '-' }}</td>
+                                    <td class="font-semibold text-text">{{ $greasing->group->name ?? '-' }}</td>
+                                    <td class="whitespace-nowrap">{{ $greasing->order_number ?? '-' }}</td>
+                                    <td>{{ $greasing->pic ?? '-' }}</td>
+                                    <td>@include('greasings.partials.status-badge', ['status' => $greasing->status])</td>
+                                    <td><x-ui.badge :tone="$greasing->findings_count > 0 ? 'warning' : 'neutral'">{{ $findingLabel($greasing->findings_count) }}</x-ui.badge></td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
 
-            {{-- Phone cards (below md). Second list with the same key. --}}
-            <div @class(['space-y-3 md:hidden', 'p-3' => $greasings->isNotEmpty()]) data-infinite-list="greasings">
-                @foreach ($greasings as $greasing)
-                    <article class="rounded-control border border-border p-4">
-                        <div class="flex items-start justify-between gap-3">
-                            <div class="min-w-0">
-                                <h3 class="break-words font-semibold text-text">{{ $greasing->group->name ?? '-' }}</h3>
-                                <p class="text-sm text-text-muted">{{ $greasing->order_number ?? '-' }}</p>
+                {{-- Phone cards (below md). Second list with the same key. --}}
+                <div @class(['space-y-3 md:hidden', 'p-3' => $greasings->isNotEmpty()]) data-infinite-list="greasings">
+                    @foreach ($greasings as $greasing)
+                        <article class="rounded-control border border-border p-4">
+                            <div class="flex items-start justify-between gap-3">
+                                <div class="min-w-0">
+                                    <h3 class="break-words font-semibold text-text">{{ $greasing->group->name ?? '-' }}</h3>
+                                    <p class="text-sm text-text-muted">{{ $greasing->order_number ?? '-' }}</p>
+                                </div>
+                                @include('greasings.partials.status-badge', ['status' => $greasing->status])
                             </div>
-                            @include('greasings.partials.status-badge', ['status' => $greasing->status])
-                        </div>
-                        <dl class="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 border-t border-border pt-3 text-sm">
-                            <div><dt class="text-xs text-text-muted">Action Date</dt><dd class="font-medium text-text">{{ $greasing->action_date ? $greasing->action_date->format('d M Y') : '-' }}</dd></div>
-                            <div><dt class="text-xs text-text-muted">PIC</dt><dd class="font-medium text-text">{{ $greasing->pic ?? '-' }}</dd></div>
-                            <div class="col-span-2"><dt class="text-xs text-text-muted">Finding</dt><dd class="mt-0.5"><x-ui.badge :tone="$greasing->findings_count > 0 ? 'warning' : 'neutral'">{{ $findingLabel($greasing->findings_count) }}</x-ui.badge></dd></div>
-                        </dl>
-                    </article>
-                @endforeach
-            </div>
+                            <dl class="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 border-t border-border pt-3 text-sm">
+                                <div><dt class="text-xs text-text-muted">Action Date</dt><dd class="font-medium text-text">{{ $greasing->action_date ? $greasing->action_date->format('d M Y') : '-' }}</dd></div>
+                                <div><dt class="text-xs text-text-muted">PIC</dt><dd class="font-medium text-text">{{ $greasing->pic ?? '-' }}</dd></div>
+                                <div class="col-span-2"><dt class="text-xs text-text-muted">Finding</dt><dd class="mt-0.5"><x-ui.badge :tone="$greasing->findings_count > 0 ? 'warning' : 'neutral'">{{ $findingLabel($greasing->findings_count) }}</x-ui.badge></dd></div>
+                            </dl>
+                        </article>
+                    @endforeach
+                </div>
 
-            <div class="border-t border-border px-3"><x-infinite-scroll :paginator="$greasings" key="greasings" /></div>
+                <div class="sticky left-0 border-t border-border px-3"><x-infinite-scroll :paginator="$greasings" key="greasings" /></div>
+            </div>
         </section>
 
         <section id="finding-report-panel" class="card overflow-hidden" aria-labelledby="rg-finding-title">
@@ -231,9 +233,9 @@
                 @endforeach
             </dl>
 
-            <div class="relative overflow-x-auto">
+            <div class="max-h-[70dvh] overflow-auto md:max-h-[32rem]" role="region" aria-label="Finding Report records" tabindex="0">
                 <table class="data-table min-w-full">
-                    <thead>
+                    <thead class="[&_th]:sticky [&_th]:top-0 [&_th]:z-10 [&_th]:shadow-[0_1px_0_var(--color-border)]">
                         <tr>
                             <th scope="col">Machine</th>
                             <th scope="col">Finding Area</th>
@@ -261,8 +263,8 @@
                         @endforelse
                     </tbody>
                 </table>
+                <div class="sticky left-0 border-t border-border px-3"><x-infinite-scroll :paginator="$findings" key="findings" /></div>
             </div>
-            <div class="border-t border-border px-3"><x-infinite-scroll :paginator="$findings" key="findings" /></div>
         </section>
     </div>
 @endsection
