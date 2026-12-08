@@ -24,6 +24,7 @@ use App\Http\Controllers\MachineQrController;
 use App\Http\Controllers\MachineReportController;
 use App\Http\Controllers\OilAuditController;
 use App\Http\Controllers\OilAuditReportController;
+use App\Http\Controllers\OilLevelMonitoringController;
 use App\Http\Controllers\PicDisciplineEntryController;
 use App\Http\Controllers\PicDisciplineReportController;
 use App\Http\Controllers\PMReportController;
@@ -401,6 +402,9 @@ Route::middleware([
 
     Route::get('/reports/oil-audit', [OilAuditReportController::class, 'index'])->name('reports.oil-audit');
     Route::get('/reports/gearbox', [GearboxReportController::class, 'index'])->name('reports.gearbox');
+
+    Route::get('/oil-level-monitoring', [OilLevelMonitoringController::class, 'index'])->name('oil-level-monitoring.index');
+    Route::get('/oil-level-monitoring/data', [OilLevelMonitoringController::class, 'data'])->name('oil-level-monitoring.data');
 });
 
 // Manual rows and PM row remarks of Gearbox Report Data (WWD-only). The prefix is deliberately not

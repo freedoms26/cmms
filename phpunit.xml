@@ -32,5 +32,6 @@
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
+        <env name="ESP32_OIL_API_TOKEN" value="test-esp32-secret-token"/>
     </php>
 </phpunit>

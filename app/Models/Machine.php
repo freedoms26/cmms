@@ -67,6 +67,22 @@ class Machine extends Model
     }
 
     /**
+     * @return HasMany<OilLog, $this>
+     */
+    public function oilLogs(): HasMany
+    {
+        return $this->hasMany(OilLog::class);
+    }
+
+    /**
+     * @return HasOne<OilLog, $this>
+     */
+    public function latestOilLog(): HasOne
+    {
+        return $this->hasOne(OilLog::class)->latestOfMany(['recorded_at', 'id']);
+    }
+
+    /**
      * Read/UI convenience relation onto the Area master row matching this
      * machine's `area` string. Deliberately NOT named area() — `area` is
      * already a real column on this model, and Eloquent always resolves
