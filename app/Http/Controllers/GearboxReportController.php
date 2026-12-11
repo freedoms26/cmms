@@ -3,26 +3,39 @@
 namespace App\Http\Controllers;
 
 use App\Models\GearboxRecord;
+use App\Services\GearboxAnalysis;
 use App\Services\GearboxReportQuery;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 
 class GearboxReportController extends Controller
 {
-    public function index(Request $request, GearboxReportQuery $report)
+    public function index(Request $request, GearboxReportQuery $report, GearboxAnalysis $analysis)
     {
         $user = $request->user();
+        $filters = $this->filters($request);
+        // ?tab=dashboard is the tab's old name, kept so saved links still open it.
+        $tab = in_array($request->input('tab'), ['analysis', 'dashboard'], true) ? 'analysis' : 'data';
 
-        $filters = [
-            'search' => trim((string) $request->input('search', '')),
-            'year' => $request->filled('year') ? (int) $request->input('year') : null,
-            'months' => collect((array) $request->input('month', []))
-                ->map(fn ($m) => (int) $m)
-                ->filter(fn ($m) => $m >= 1 && $m <= 12)
-                ->values()
-                ->all(),
-            'machine_type' => $request->input('machine_type') ?: null,
+        $oldest = $report->rows()->min('action_date');
+        $newest = $report->rows()->max('action_date');
+
+        $shared = [
+            'tab' => $tab,
+            'canCreate' => GearboxRecord::canBeCreatedBy($user),
+            'hasData' => $oldest !== null,
+            'hasFilters' => $filters['search'] !== '' || $filters['year'] || $filters['months'] || $filters['machine_type'],
+            'search' => $filters['search'],
+            'selectedYear' => $filters['year'],
+            'selectedMonths' => $filters['months'],
+            'selectedMachineType' => $filters['machine_type'],
+            'years' => $oldest ? range(Carbon::parse($newest)->year, Carbon::parse($oldest)->year) : [],
+            'machineTypes' => $report->rows()->whereNotNull('machine_type')->distinct()->orderBy('machine_type')->pluck('machine_type'),
         ];
+
+        if ($tab === 'analysis') {
+            return view('reports.gearbox.index', $shared + ['analysis' => $analysis->build($filters)]);
+        }
 
         $records = $report->rows($filters)
             ->orderByDesc('action_date')
@@ -53,19 +66,21 @@ class GearboxReportController extends Controller
             return $row;
         });
 
-        $oldest = $report->rows()->min('action_date');
-        $newest = $report->rows()->max('action_date');
+        return view('reports.gearbox.index', $shared + ['records' => $records]);
+    }
 
-        return view('reports.gearbox.index', [
-            'records' => $records,
-            'canCreate' => GearboxRecord::canBeCreatedBy($user),
-            'hasFilters' => $filters['search'] !== '' || $filters['year'] || $filters['months'] || $filters['machine_type'],
-            'search' => $filters['search'],
-            'selectedYear' => $filters['year'],
-            'selectedMonths' => $filters['months'],
-            'selectedMachineType' => $filters['machine_type'],
-            'years' => $oldest ? range(Carbon::parse($newest)->year, Carbon::parse($oldest)->year) : [],
-            'machineTypes' => $report->rows()->whereNotNull('machine_type')->distinct()->orderBy('machine_type')->pluck('machine_type'),
-        ]);
+    /** @return array{search: string, year: ?int, months: list<int>, machine_type: ?string} */
+    private function filters(Request $request): array
+    {
+        return [
+            'search' => trim((string) $request->input('search', '')),
+            'year' => $request->filled('year') ? (int) $request->input('year') : null,
+            'months' => collect((array) $request->input('month', []))
+                ->map(fn ($m) => (int) $m)
+                ->filter(fn ($m) => $m >= 1 && $m <= 12)
+                ->values()
+                ->all(),
+            'machine_type' => $request->input('machine_type') ?: null,
+        ];
     }
 }
