@@ -88,3 +88,23 @@ Same SQLite sample setup. Chromium results:
 | Console | No errors |
 
 The Source column is now Breakdown Type. R-02, R-03, R-26, R-35, R-39 still PASS: no em dash added, visible labels, Edit Remarks has a per-machine accessible name. 39 related tests pass.
+
+## Update (2026-12-09): Dashboard tab
+
+Same throwaway SQLite setup, 15 sample cases. Single-series bars in the existing `bg-chart-1` token, counts written on every bar instead of an axis (no categorical palette, so no validator run). Chromium results:
+
+| Element | Result |
+|---|---|
+| Dashboard tab with Machine Type filter set on Data | Filter carried over (`?machine_type=NDE SW&tab=dashboard`), tab marked current |
+| Filter on Dashboard | Stays on Dashboard; numbers follow the filter (11 cases with NDE SW, 15 without) |
+| Repeat machine link | Opens Data with that machine searched, 3 rows |
+| Reset on Dashboard | Back to `?tab=dashboard` with no filters |
+| Search with no match | "No gearbox cases match these filters" |
+| Monthly chart | Columns from sm; a list on phones |
+| 360, 820, 1280px | Page overflow 0 |
+| Theme toggle | Checked in light and dark |
+| Console | No errors |
+
+R-17 PASS: every number is counted from report rows, no deltas or trend claims. R-27 PASS: empty state for no data and for no filter match; the repeat-machine card has its own empty line. R-39 PASS: tabs are links with `aria-current`, month columns carry the full month name for screen readers. 63 related tests pass.
+
+Renamed the Dashboard tab to Analysis (`?tab=analysis`, old `?tab=dashboard` links still open it): "dashboard" in this app means the daily monitoring page, while this tab ranks history. Matches the existing Problem Analysis Report.

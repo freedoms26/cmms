@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureMlApiToken;
 use App\Http\Middleware\EnsureUserHasArea;
 use App\Http\Middleware\RoleMiddleware;
 use App\Http\Middleware\VerifyEsp32ApiKey;
@@ -23,6 +24,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'auth' => Authenticate::class,
             'role' => RoleMiddleware::class,
             'area' => EnsureUserHasArea::class,
+            'ml.token' => EnsureMlApiToken::class,
             'esp32.auth' => VerifyEsp32ApiKey::class,
         ]);
 

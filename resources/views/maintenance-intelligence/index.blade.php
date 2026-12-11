@@ -25,7 +25,7 @@
              'Analyse sparepart usage patterns',
              'Recommend sparepart preparation',
          ]],
-        ['name' => 'AI Machine Problem Predictor', 'status' => 'Statistical version', 'points' => [],
+        ['name' => 'AI Machine Problem Predictor', 'status' => 'Statistical and machine learning versions', 'points' => [],
          'url' => route('maintenance-intelligence.problem-predictor')],
         ['name' => 'AI Oil Condition Analyst', 'status' => 'Planned', 'points' => []],
         ['name' => 'AI PM Planner', 'status' => 'Planned', 'points' => []],
@@ -70,7 +70,7 @@
     <section class="card p-5 sm:p-6">
         <h2 class="text-lg font-semibold text-text">AI Maintenance Intelligence</h2>
         <p class="mt-1 text-sm text-text-muted">
-            AI agents are an add-on; the CMMS works in full without them. AI Sparepart Analyst is under development. AI Machine Problem Predictor runs as a statistical version, without a machine-learning model.
+            AI agents are an add-on; the CMMS works in full without them. AI Sparepart Analyst is under development. AI Machine Problem Predictor has a statistical version and a machine-learning version trained by a Python job.
         </p>
 
         @php $first = $agents[0]; @endphp

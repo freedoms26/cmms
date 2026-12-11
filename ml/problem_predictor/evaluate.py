@@ -114,3 +114,20 @@ def release_gate(test_pms, model, baseline, win_share):
     ]
 
     return {"released": all(c["passed"] for c in checks), "checks": checks}
+
+
+def compare(model, other, win_share):
+    """Information only, never a release condition: how the model sits against another ranking."""
+    return {
+        "recall_model": model["recall_at_5"],
+        "recall_other": other["recall_at_5"],
+        "average_precision_model": model["average_precision"],
+        "average_precision_other": other["average_precision"],
+        "win_share": win_share,
+        "model_ahead": bool(
+            model["recall_at_5"] is not None and other["recall_at_5"] is not None
+            and model["recall_at_5"] > other["recall_at_5"]
+            and model["average_precision"] is not None and other["average_precision"] is not None
+            and model["average_precision"] > other["average_precision"]
+        ),
+    }

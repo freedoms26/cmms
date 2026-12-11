@@ -164,6 +164,11 @@ Route::middleware([
     Route::get('/maintenance-intelligence/sparepart-analyst/{run}/export', [\App\Http\Controllers\MaintenanceIntelligence\SparepartAnalystController::class, 'export'])->name('maintenance-intelligence.sparepart-analyst.export')->whereNumber('run');
 
     Route::get('/maintenance-intelligence/problem-predictor', [\App\Http\Controllers\MaintenanceIntelligence\ProblemPredictorController::class, 'index'])->name('maintenance-intelligence.problem-predictor');
+    Route::get('/maintenance-intelligence/problem-predictor/dataset', [\App\Http\Controllers\MaintenanceIntelligence\ProblemDatasetController::class, 'index'])->name('maintenance-intelligence.problem-predictor.dataset');
+    Route::get('/maintenance-intelligence/problem-predictor/dataset/download', [\App\Http\Controllers\MaintenanceIntelligence\ProblemDatasetController::class, 'download'])->name('maintenance-intelligence.problem-predictor.dataset.download');
+    Route::get('/maintenance-intelligence/problem-predictor/ml', [\App\Http\Controllers\MaintenanceIntelligence\ProblemMlController::class, 'prediction'])->name('maintenance-intelligence.problem-predictor.ml');
+    Route::get('/maintenance-intelligence/problem-predictor/model', [\App\Http\Controllers\MaintenanceIntelligence\ProblemMlController::class, 'model'])->name('maintenance-intelligence.problem-predictor.model');
+    Route::get('/maintenance-intelligence/problem-predictor/model/download', [\App\Http\Controllers\MaintenanceIntelligence\ProblemMlController::class, 'download'])->name('maintenance-intelligence.problem-predictor.model.download');
     Route::post('/maintenance-intelligence/problem-predictor/run', [\App\Http\Controllers\MaintenanceIntelligence\ProblemPredictorController::class, 'run'])->name('maintenance-intelligence.problem-predictor.run');
 
     // Virtual Maintenance Environment management (ADMIN only, inside MIC).

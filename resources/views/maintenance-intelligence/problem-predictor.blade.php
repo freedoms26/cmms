@@ -35,6 +35,9 @@
             This page is not shown in Fill PM, so PICs record what they find without being steered.
         </p>
 
+        @include('maintenance-intelligence._predictor-tabs', ['tab' => 'prediction'])
+        @include('maintenance-intelligence._predictor-versions', ['version' => 'statistical'])
+
         @if (session('success'))<x-ui.alert tone="success" class="mt-4">{{ session('success') }}</x-ui.alert>@endif
         @if (session('error'))<x-ui.alert tone="danger" class="mt-4">{{ session('error') }}</x-ui.alert>@endif
     </div>
@@ -90,6 +93,50 @@
                 </div>
             </form>
         </div>
+
+        <section id="accuracy" class="card p-5 sm:p-6">
+            <h2 class="text-lg font-semibold text-text">Accuracy</h2>
+
+            <h3 class="mt-4 text-sm font-semibold text-text">Saved predictions against PMs finished later</h3>
+            <p class="mt-1 text-sm text-text-muted">Each PM is compared with the newest run saved before its work started.</p>
+            @if ($live['pms'] === 0)
+                <x-ui.empty-state class="mt-3" title="No result yet"
+                    description="A result appears after a PM that started later than a saved run is finished. Run the prediction before the next PMs begin." />
+            @else
+                <div class="mt-3">
+                    @include('maintenance-intelligence._predictor-accuracy', ['rows' => $live['all'], 'caption' => $live['pms'].' PMs'])
+                </div>
+                @if ($live['with_evidence']['engine']['pms'] > 0)
+                    <div class="mt-3">
+                        @include('maintenance-intelligence._predictor-accuracy', ['rows' => $live['with_evidence'], 'caption' => 'Only PMs with oil evidence: '.$live['with_evidence']['engine']['pms'].' PMs'])
+                    </div>
+                @endif
+            @endif
+            @if ($live['without_snapshot'] > 0)
+                <p class="mt-2 text-sm text-text-muted">{{ $live['without_snapshot'] }} finished PMs had no usable saved prediction and are not counted.</p>
+            @endif
+
+            @php $backtest = $run->backtest; @endphp
+            <h3 class="mt-6 text-sm font-semibold text-text">Backtest on past PMs</h3>
+            @if (($backtest['tested'] ?? 0) === 0)
+                <p class="mt-1 text-sm text-text-muted">Not enough earlier PMs to test against yet.</p>
+            @else
+                <p class="mt-1 text-sm text-text-muted">
+                    Each PM is predicted only from PMs completed before it started ({{ $date($backtest['test_from']) }} to {{ $date($backtest['test_to']) }}).
+                    {{ $backtest['skipped'] }} early PMs are skipped for lack of data.
+                    Picking 5 catalog problems at random would find about {{ number_format($backtest['random_recall'] * 100, 1) }}% of recorded problems.
+                    Machine types without any finished PM are not covered by this test.
+                </p>
+                <div class="mt-3">
+                    @include('maintenance-intelligence._predictor-accuracy', ['rows' => $backtest['all'], 'caption' => $backtest['tested'].' PMs'])
+                </div>
+                @if ($backtest['with_evidence']['engine']['pms'] > 0)
+                    <p class="mt-2 text-sm text-text-muted">
+                        Only {{ $backtest['with_evidence']['engine']['pms'] }} of the tested PMs had oil evidence beforehand, too few to judge whether it helps.
+                    </p>
+                @endif
+            @endif
+        </section>
 
         <section aria-labelledby="machines-title">
             <h2 id="machines-title" class="text-lg font-semibold text-text">Machines, nearest open PM first</h2>
@@ -177,50 +224,6 @@
                     @endforeach
                 </div>
                 <x-infinite-scroll :paginator="$machines" key="machines" class="mt-4" />
-            @endif
-        </section>
-
-        <section id="accuracy" class="card p-5 sm:p-6">
-            <h2 class="text-lg font-semibold text-text">Accuracy</h2>
-
-            <h3 class="mt-4 text-sm font-semibold text-text">Saved predictions against PMs finished later</h3>
-            <p class="mt-1 text-sm text-text-muted">Each PM is compared with the newest run saved before its work started.</p>
-            @if ($live['pms'] === 0)
-                <x-ui.empty-state class="mt-3" title="No result yet"
-                    description="A result appears after a PM that started later than a saved run is finished. Run the prediction before the next PMs begin." />
-            @else
-                <div class="mt-3">
-                    @include('maintenance-intelligence._predictor-accuracy', ['rows' => $live['all'], 'caption' => $live['pms'].' PMs'])
-                </div>
-                @if ($live['with_evidence']['engine']['pms'] > 0)
-                    <div class="mt-3">
-                        @include('maintenance-intelligence._predictor-accuracy', ['rows' => $live['with_evidence'], 'caption' => 'Only PMs with oil evidence: '.$live['with_evidence']['engine']['pms'].' PMs'])
-                    </div>
-                @endif
-            @endif
-            @if ($live['without_snapshot'] > 0)
-                <p class="mt-2 text-sm text-text-muted">{{ $live['without_snapshot'] }} finished PMs had no usable saved prediction and are not counted.</p>
-            @endif
-
-            @php $backtest = $run->backtest; @endphp
-            <h3 class="mt-6 text-sm font-semibold text-text">Backtest on past PMs</h3>
-            @if (($backtest['tested'] ?? 0) === 0)
-                <p class="mt-1 text-sm text-text-muted">Not enough earlier PMs to test against yet.</p>
-            @else
-                <p class="mt-1 text-sm text-text-muted">
-                    Each PM is predicted only from PMs completed before it started ({{ $date($backtest['test_from']) }} to {{ $date($backtest['test_to']) }}).
-                    {{ $backtest['skipped'] }} early PMs are skipped for lack of data.
-                    Picking 5 catalog problems at random would find about {{ number_format($backtest['random_recall'] * 100, 1) }}% of recorded problems.
-                    Machine types without any finished PM are not covered by this test.
-                </p>
-                <div class="mt-3">
-                    @include('maintenance-intelligence._predictor-accuracy', ['rows' => $backtest['all'], 'caption' => $backtest['tested'].' PMs'])
-                </div>
-                @if ($backtest['with_evidence']['engine']['pms'] > 0)
-                    <p class="mt-2 text-sm text-text-muted">
-                        Only {{ $backtest['with_evidence']['engine']['pms'] }} of the tested PMs had oil evidence beforehand, too few to judge whether it helps.
-                    </p>
-                @endif
             @endif
         </section>
     @endif

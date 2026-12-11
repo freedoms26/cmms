@@ -10,8 +10,10 @@ use App\Models\OilAuditFollowUp;
 use App\Models\PMProblem;
 use App\Models\PMSchedule;
 use App\Models\User;
+use App\Services\GearboxAnalysis;
 use App\Services\GearboxReportQuery;
 use App\Services\OilAuditFollowUpService;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 
 function gbrUser(string $role, array $overrides = []): User
@@ -482,4 +484,106 @@ test('copies that close older audits count as one row, even after the original i
     $service->update($original, gbrFollowUpData([['Bocor Oli', ['Mainshaft']]]));
 
     expect(gbrAuditRows())->toHaveCount(0);
+});
+
+// ---------------------------------------------------------------------------
+
+function gbrAnalysis(array $filters = [], ?string $today = null): array
+{
+    return app(GearboxAnalysis::class)
+        ->build($filters, $today ? CarbonImmutable::parse($today) : null);
+}
+
+test('the analysis counts cases and problem lines from every source', function () {
+    $admin = gbrUser(User::ROLE_ADMIN);
+    $repeat = gbrMachine(['machine_number' => 'GBR-R1', 'machine_type' => 'NDE SW']);
+
+    $pm = gbrPm(['actual_date' => now()->subDays(3)->toDateString()], $repeat);
+    gbrPmProblem($pm, 'Innershaft 2', 'Oblak');
+    gbrPmProblem($pm, 'Mainshaft', 'Oblak');
+
+    GearboxRecord::create(gbrPayload($repeat, [
+        'machine_type' => 'NDE SW', 'pic' => 'SITI', 'breakdown_type' => 'Accidental Maintenance',
+        'action_date' => now()->subDays(1)->toDateString(), 'problem' => 'Mainshaft: Oblak',
+    ]));
+
+    $other = gbrMachine(['machine_number' => 'GBR-O1', 'machine_type' => 'NDB MOT']);
+    app(OilAuditFollowUpService::class)->store(
+        gbrAudit($other, 'KRITIS', now()->subDay()->format('Y-m-d 08:00:00')),
+        gbrFollowUpData([['Bearing Oblak', ['Mainshaft']]]),
+        $admin
+    );
+
+    $d = gbrAnalysis();
+
+    expect($d['summary'])->toBe(['cases' => 3, 'machines' => 2, 'repeated_machines' => 1, 'problem_lines' => 4])
+        ->and($d['byPart']->pluck('count', 'label')->all())->toBe(['Mainshaft' => 3, 'Innershaft 2' => 1, 'Innershaft 1' => 0])
+        ->and($d['byPartFinding']->pluck('count', 'label')->all())->toBe(['Mainshaft: Oblak' => 2, 'Innershaft 2: Oblak' => 1, 'Mainshaft: Bearing Oblak' => 1])
+        ->and($d['repeatedMachines']->pluck('count', 'label')->all())->toBe(['GBR-R1' => 2])
+        ->and($d['repeatedMachines']->first()['last_date']->toDateString())->toBe(now()->subDay()->toDateString())
+        ->and($d['byBreakdownType']->pluck('count', 'label')->all())->toBe(['Accidental Maintenance' => 1, 'Action Audit Oli' => 1, 'PM' => 1])
+        ->and($d['byMachineType']->pluck('count', 'label')->all())->toBe(['NDE SW' => 2, 'NDB MOT' => 1]);
+});
+
+test('monthly counts cover the chosen year or the last twelve months', function () {
+    $machine = gbrMachine();
+    foreach (['2025-12-20', '2026-03-05', '2026-03-28', '2026-11-02'] as $date) {
+        GearboxRecord::create(gbrPayload($machine, ['pic' => 'SITI', 'action_date' => $date]));
+    }
+
+    $year = gbrAnalysis(['year' => 2026])['monthly'];
+    expect($year->pluck('key')->first())->toBe('2026-01')
+        ->and($year->pluck('key')->last())->toBe('2026-12')
+        ->and($year->firstWhere('key', '2026-03')['count'])->toBe(2)
+        ->and($year->sum('count'))->toBe(3);
+
+    $rolling = gbrAnalysis([], '2026-12-09')['monthly'];
+    expect($rolling->pluck('key')->first())->toBe('2026-01')
+        ->and($rolling->pluck('key')->last())->toBe('2026-12')
+        ->and($rolling->sum('count'))->toBe(3);
+
+    expect(gbrAnalysis([], '2026-11-15')['monthly']->firstWhere('key', '2025-12')['count'])->toBe(1);
+    expect(gbrAnalysis([], '2026-11-15')['monthly']->pluck('short')->take(3)->all())->toBe(['Dec 2025', 'Jan 2026', 'Feb']);
+    expect(gbrAnalysis(['months' => [3]])['monthly']->sum('count'))->toBe(2);
+});
+
+test('the analysis tab follows the filters and keeps the data tab as default', function () {
+    $admin = gbrUser(User::ROLE_ADMIN);
+    $a = gbrMachine(['machine_type' => 'NDE SW']);
+    $b = gbrMachine(['machine_type' => 'NDB ONO']);
+    GearboxRecord::create(gbrPayload($a, ['machine_type' => 'NDE SW', 'pic' => 'SITI']));
+    GearboxRecord::create(gbrPayload($b, ['machine_type' => 'NDB ONO', 'pic' => 'SITI']));
+
+    $this->actingAs($admin)->get(route('reports.gearbox'))
+        ->assertViewHas('tab', 'data')->assertViewHas('records');
+
+    $this->actingAs($admin)->get(route('reports.gearbox', ['tab' => 'analysis', 'machine_type' => 'NDB ONO']))
+        ->assertOk()
+        ->assertViewMissing('records')
+        ->assertViewHas('analysis', fn ($d) => $d['summary']['cases'] === 1)
+        ->assertSee('Which gearbox part fails most often?')
+        ->assertSee('No machine has more than one gearbox case in this period.')
+        ->assertSee('name="tab" value="analysis"', false);
+});
+
+test('the analysis tab explains an empty state', function () {
+    $admin = gbrUser(User::ROLE_ADMIN);
+
+    $this->actingAs($admin)->get(route('reports.gearbox', ['tab' => 'analysis']))->assertSee('Nothing to count yet');
+
+    GearboxRecord::create(gbrPayload(gbrMachine(), ['pic' => 'SITI']));
+    $this->actingAs($admin)->get(route('reports.gearbox', ['tab' => 'analysis', 'search' => 'zzz']))
+        ->assertSee('No gearbox cases match these filters');
+});
+
+test('analysis tab access follows the report', function () {
+    $this->actingAs(gbrUser('PIC BUL'))->get(route('reports.gearbox', ['tab' => 'analysis']))->assertForbidden();
+    $this->actingAs(User::factory()->supervisor()->create())->get(route('reports.gearbox', ['tab' => 'analysis']))->assertOk();
+});
+
+test('the old dashboard tab link still opens the analysis tab', function () {
+    $this->actingAs(gbrUser(User::ROLE_ADMIN))->get(route('reports.gearbox', ['tab' => 'dashboard']))
+        ->assertOk()
+        ->assertViewHas('tab', 'analysis')
+        ->assertSee('Nothing to count yet');
 });

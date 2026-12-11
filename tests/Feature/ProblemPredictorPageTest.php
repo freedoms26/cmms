@@ -80,7 +80,7 @@ it('saves a snapshot and shows it with its basis, nearest open PM first', functi
 
     $this->actingAs($admin)->get(route('maintenance-intelligence.problem-predictor'))
         ->assertOk()
-        ->assertSeeInOrder(['Y-NEXT', 'A-NOPLAN'])
+        ->assertSeeInOrder(['Accuracy', 'Machines, nearest open PM first', 'Y-NEXT', 'A-NOPLAN'])
         ->assertSee('Belt Take Up: Aus')
         ->assertSee('Recorded on 12 of 12 PMs of this type')
         ->assertDontSee('GRIP-1');

@@ -148,22 +148,26 @@ def importance(folds, models):
 
 
 def score_split(model, frame, pms):
-    """Model and baseline (plain per-type frequency) on exactly the same rows."""
+    """Model, plain per-type frequency (the baseline) and the pooled statistical engine, on the same rows."""
     frame = frame.assign(probability=predict(model, frame))
     frame["rank"] = evaluate.ranks(frame, "probability")
     frame["baseline_rank"] = evaluate.ranks(frame, "type_rate")
+    frame["statistical_rank"] = evaluate.ranks(frame, "smoothed_rate")
 
     model_counts = evaluate.per_pm_counts(frame, "rank", pms)
     baseline_counts = evaluate.per_pm_counts(frame, "baseline_rank", pms)
+    statistical_counts = evaluate.per_pm_counts(frame, "statistical_rank", pms)
     metrics = {
         "model": {**evaluate.ranking_metrics(model_counts),
                   **evaluate.score_metrics(frame.label, frame.probability),
                   **evaluate.probability_metrics(frame.label, frame.probability)},
         "baseline": {**evaluate.ranking_metrics(baseline_counts),
                      **evaluate.score_metrics(frame.label, frame.type_rate)},
+        "statistical": {**evaluate.ranking_metrics(statistical_counts),
+                        **evaluate.score_metrics(frame.label, frame.smoothed_rate)},
     }
 
-    return frame, metrics, model_counts, baseline_counts
+    return frame, metrics, model_counts, baseline_counts, statistical_counts
 
 
 def dataset_rows(frame, split_name):
@@ -171,7 +175,7 @@ def dataset_rows(frame, split_name):
         {"split": split_name, "pm_id": int(r.pm_id), "machine_id": int(r.machine_id), "machine_type": r.machine_type,
          "pm_date": r.pm_date.isoformat(), "problem_key": r.problem, "problem": r.problem_name,
          "finding": r.finding, "actual": bool(r.label), "probability": round(float(r.probability), 4),
-         "rank": int(r.rank), "baseline_rank": int(r.baseline_rank)}
+         "rank": int(r.rank), "baseline_rank": int(r.baseline_rank), "statistical_rank": int(r.statistical_rank)}
         for r in frame.itertuples()
     ]
 
@@ -238,10 +242,12 @@ def run(data):
     champion = max(candidates, key=lambda c: c["cv_average_precision"])
     model = build(champion["factory"], champion["params"]).fit(train[FEATURES], train.label)
 
-    train_scored, train_metrics, _, _ = score_split(model, train, train_pms)
-    test_scored, test_metrics, model_counts, baseline_counts = score_split(model, test, test_pms)
+    train_scored, train_metrics, *_ = score_split(model, train, train_pms)
+    test_scored, test_metrics, model_counts, baseline_counts, statistical_counts = score_split(model, test, test_pms)
     win_share = evaluate.bootstrap_win_share(model_counts, baseline_counts)
     gate = evaluate.release_gate(len(test_pms), test_metrics["model"], test_metrics["baseline"], win_share)
+    versus_statistical = evaluate.compare(
+        test_metrics["model"], test_metrics["statistical"], evaluate.bootstrap_win_share(model_counts, statistical_counts))
 
     baseline_folds = [evaluate.average_precision(held.label, held.type_rate) for _, held, _ in folds]
 
@@ -268,6 +274,7 @@ def run(data):
         "cv": {"folds": len(folds), "baseline_average_precision": float(np.mean(baseline_folds))},
         "metrics": {"train": train_metrics, "test": test_metrics},
         "gate": gate,
+        "vs_statistical": versus_statistical,
         "importance": importance(folds, champion["models"]),
         "dataset_rows": dataset_rows(train_scored, "TRAIN") + dataset_rows(test_scored, "TEST"),
         "predictions": current_predictions(data, final, eligible),
