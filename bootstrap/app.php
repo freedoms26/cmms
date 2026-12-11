@@ -3,6 +3,7 @@
 use App\Http\Middleware\EnsureMlApiToken;
 use App\Http\Middleware\EnsureUserHasArea;
 use App\Http\Middleware\RoleMiddleware;
+use App\Http\Middleware\VerifyEsp32ApiKey;
 use Illuminate\Auth\Middleware\Authenticate;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Application;
@@ -24,6 +25,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'role' => RoleMiddleware::class,
             'area' => EnsureUserHasArea::class,
             'ml.token' => EnsureMlApiToken::class,
+            'esp32.auth' => VerifyEsp32ApiKey::class,
         ]);
 
         // Authorize by role before route-model binding resolves, so a

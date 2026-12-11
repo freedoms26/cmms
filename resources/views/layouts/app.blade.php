@@ -60,6 +60,7 @@
             str_contains($routeName, 'reports.greasing') => 'Greasing Report',
             str_contains($routeName, 'reports.pm') => 'PM Report',
             str_contains($routeName, 'reports.oil-audit') => 'Oil Audit Report',
+            str_starts_with($routeName, 'oil-level-monitoring.') => 'Oil Level Monitoring',
             str_contains($routeName, 'reports.sparepart') => 'Sparepart Usage Report',
             str_contains($routeName, 'reports.machine') => 'Machine Report',
             str_contains($routeName, 'reports.problem') => 'Problem Analysis Report',

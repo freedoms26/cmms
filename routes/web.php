@@ -24,6 +24,7 @@ use App\Http\Controllers\MachineQrController;
 use App\Http\Controllers\MachineReportController;
 use App\Http\Controllers\OilAuditController;
 use App\Http\Controllers\OilAuditReportController;
+use App\Http\Controllers\OilLevelMonitoringController;
 use App\Http\Controllers\PicDisciplineEntryController;
 use App\Http\Controllers\PicDisciplineReportController;
 use App\Http\Controllers\PMReportController;
@@ -379,6 +380,11 @@ Route::middleware([
     Route::post('/greasings/{greasing}/findings', [GreasingController::class, 'storeFinding'])->name('greasings.findings.store');
     Route::patch('/greasings/{greasing}/findings/{finding}', [GreasingController::class, 'updateFinding'])->name('greasings.findings.update');
     Route::delete('/greasings/{greasing}/findings/{finding}', [GreasingController::class, 'destroyFinding'])->name('greasings.findings.destroy');
+
+    Route::get('/oil-level-monitoring', [OilLevelMonitoringController::class, 'index'])->name('oil-level-monitoring.index');
+    Route::get('/oil-level-monitoring/overview-data', [OilLevelMonitoringController::class, 'overviewData'])->name('oil-level-monitoring.overview-data');
+    Route::get('/oil-level-monitoring/{machine:machine_number}', [OilLevelMonitoringController::class, 'show'])->name('oil-level-monitoring.show');
+    Route::get('/oil-level-monitoring/{machine:machine_number}/data', [OilLevelMonitoringController::class, 'data'])->name('oil-level-monitoring.data');
 });
 
 // Oil Audit is a permanent WWD-only business rule (see OilAudit::AREA), not

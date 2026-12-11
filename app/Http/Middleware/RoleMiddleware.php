@@ -29,6 +29,9 @@ class RoleMiddleware
         'oil-audits.entry',
         'oil-audits.report',
         'oil-audits.history',
+        // Oil Level Monitoring JSON feeds (index/show are already open via suffix).
+        'oil-level-monitoring.overview-data',
+        'oil-level-monitoring.data',
     ];
 
     public function handle(

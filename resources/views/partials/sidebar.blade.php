@@ -82,6 +82,7 @@
         $problemFindingsActive = request()->routeIs('machine-problem-findings.*');
         $oilAuditActive = request()->routeIs('oil-audits.scan');
         $oilAuditActionActive = request()->routeIs('oil-audits.report');
+        $oilLevelMonitoringActive = request()->routeIs('oil-level-monitoring.*');
         $predictiveMasterActive = request()->routeIs('predictive.master.*');
         $predictiveActive = request()->routeIs('predictive.*') && ! $predictiveMasterActive;
         $greasingActive = request()->routeIs('greasings.*');
@@ -110,7 +111,7 @@
         $machineHistoryActive = request()->routeIs('machine-history.*') && ! $cameFromReportPm && ! $cameFromReportMachine;
         @endphp
         <nav class="flex-1 overflow-y-auto overscroll-contain px-3 pb-4 text-sm" x-data="{
-            openGroup: '{{ $dashboardActive || $todayActivityActive || $pmScheduleActive || $weeklyPlanActive || $oilAuditActive || $oilAuditActionActive || $predictiveActive || $greasingActive || $smallPmActive ? 'main' :
+            openGroup: '{{ $dashboardActive || $todayActivityActive || $pmScheduleActive || $weeklyPlanActive || $oilAuditActive || $oilAuditActionActive || $oilLevelMonitoringActive || $predictiveActive || $greasingActive || $smallPmActive ? 'main' :
                         ($machineActive || $machineQrActive || $groupActive || $smallPmRowActive || $sparepartActive || $measurementActive || $checklistActive || $problemCategoryActive || $problemFindingsActive || $predictiveMasterActive ? 'master' :
                         ($machineHistoryActive || $reportActive ? 'report' : 'system')) }}',
             openSubmenu: '{{ $reportActive ? 'reports' : '' }}'
@@ -197,6 +198,18 @@
             <path d="m9 14 2 2 4-4" />',
             'visible' =>
             $hasWwdArea,
+            ],
+            [
+            'route' => route('oil-level-monitoring.index'),
+            'label' => 'Oil Level Monitoring',
+            'active' => $oilLevelMonitoringActive,
+            // gauge / tank level waves
+            'icon' => '
+            <path d="M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z" />
+            <path d="M5 13c2.5-1.5 4.5 1.5 7 0s4.5-1.5 7 0" />
+            <path d="M9 8h6" />',
+            'visible' =>
+            $isAdmin || $isKoordinator || $isPic || $isSupervisor,
             ],
             [
             'route' => route('predictive.index'),
