@@ -14,11 +14,9 @@ class OilLogController extends Controller
     public function store(StoreOilLogRequest $request): JsonResponse
     {
         $validated = $request->validated();
-        $area = (string) config('oil_monitoring.area', 'WWD');
 
         $machine = Machine::query()
             ->where('machine_number', $validated['machine_number'])
-            ->where('area', $area)
             ->firstOrFail();
 
         $unit = (string) ($validated['unit'] ?? config('oil_monitoring.default_unit', OilLog::DEFAULT_UNIT));
@@ -28,6 +26,8 @@ class OilLogController extends Controller
             ? Carbon::parse((string) $validated['recorded_at'])
             : now();
 
+        $anomaly = OilLog::evaluateAnomaly($machine, $oilLevel, $unit, $recordedAt);
+
         $oilLog = OilLog::create([
             'machine_id' => $machine->id,
             'machine_number' => $machine->machine_number,
@@ -36,6 +36,8 @@ class OilLogController extends Controller
             'unit' => $unit,
             'raw_value' => isset($validated['raw_value']) ? (float) $validated['raw_value'] : null,
             'status' => $status,
+            'is_anomaly' => $anomaly['is_anomaly'],
+            'anomaly_reason' => $anomaly['reason'],
             'payload' => $request->all(),
             'recorded_at' => $recordedAt,
         ]);
@@ -51,6 +53,8 @@ class OilLogController extends Controller
                 'unit' => $oilLog->unit,
                 'raw_value' => $oilLog->raw_value,
                 'status' => $oilLog->status,
+                'is_anomaly' => $oilLog->is_anomaly,
+                'anomaly_reason' => $oilLog->anomaly_reason,
                 'recorded_at' => $oilLog->recorded_at->toIso8601String(),
             ],
         ], 201);

@@ -4,16 +4,26 @@ use App\Models\OilAudit;
 
 return [
     /*
-     * Permanent WWD-only module scope (mirrors OilAudit::AREA).
+     * Default area selected on Overview for multi-area roles (ADMIN & SUPERVISOR).
      */
-    'area' => OilAudit::AREA,
+    'default_area' => OilAudit::AREA,
 
     /*
      * Shared API key sent by ESP32 devices in the X-API-Key header.
+     * Hanya nilai rahasia ini yang dibaca dari .env (file di .gitignore).
      */
     'esp32_api_token' => env('ESP32_OIL_API_TOKEN'),
 
-    'default_unit' => env('OIL_MONITORING_UNIT', 'L'),
+    /*
+     * Satuan default jika ESP32 tidak mengirim field 'unit'.
+     * Ubah ke 'cm' saat uji coba ultrasonik, atau 'L' untuk produksi.
+     */
+    'default_unit' => 'L',
+
+    /*
+     * Minutes since last recorded_at before a sensor is marked OFFLINE.
+     */
+    'offline_timeout_minutes' => 5,
 
     /*
      * Calibration thresholds by measurement unit.
@@ -22,15 +32,28 @@ return [
      */
     'thresholds' => [
         'L' => [
-            'normal_min' => (float) env('OIL_MONITORING_NORMAL_MIN', 10.0),
-            'warning_min' => (float) env('OIL_MONITORING_WARNING_MIN', 5.0),
-            'tank_capacity' => (float) env('OIL_MONITORING_TANK_CAPACITY', 20.0),
+            'normal_min' => 10.0,
+            'warning_min' => 5.0,
+            'tank_capacity' => 20.0,
         ],
         'cm' => [
-            'normal_min' => (float) env('OIL_MONITORING_CM_NORMAL_MIN', 40.0),
-            'warning_min' => (float) env('OIL_MONITORING_CM_WARNING_MIN', 30.0),
-            'tank_capacity' => (float) env('OIL_MONITORING_CM_TANK_CAPACITY', 60.0),
+            'normal_min' => 40.0,
+            'warning_min' => 30.0,
+            'tank_capacity' => 60.0,
         ],
+    ],
+
+    /*
+     * Tilt / extreme spike detection (e.g. tilted oil pan) excluded from dx/dt regression.
+     */
+    'anomaly' => [
+        'extreme_low_max' => 1.0,
+        'jump_window_minutes' => 5,
+        'max_jump_by_unit' => [
+            'L' => 8.0,
+            'cm' => 15.0,
+        ],
+        'default_max_jump' => 15.0,
     ],
 
     /*
@@ -54,12 +77,12 @@ return [
         '1d' => ['label' => 'Per 1 Hari', 'seconds' => 86400],
     ],
 
+    'default_refresh_seconds' => 10,
+
     'refresh_options' => [
-        0 => 'Manual (Off)',
-        5 => '5 Detik',
-        15 => '15 Detik',
+        10 => '10 Detik',
         30 => '30 Detik',
         60 => '1 Menit',
-        300 => '5 Menit',
+        0 => 'Mati',
     ],
 ];

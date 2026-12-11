@@ -2,9 +2,9 @@
 
 namespace App\Models;
 
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
@@ -15,10 +15,12 @@ use Illuminate\Support\Carbon;
  * @property string $unit
  * @property float|null $raw_value
  * @property string $status
+ * @property bool $is_anomaly
+ * @property string|null $anomaly_reason
  * @property array<string, mixed>|null $payload
- * @property Carbon $recorded_at
- * @property Carbon|null $created_at
- * @property Carbon|null $updated_at
+ * @property CarbonInterface $recorded_at
+ * @property CarbonInterface|null $created_at
+ * @property CarbonInterface|null $updated_at
  */
 class OilLog extends Model
 {
@@ -27,6 +29,10 @@ class OilLog extends Model
     public const STATUS_WARNING = 'WARNING';
 
     public const STATUS_CRITICAL = 'CRITICAL';
+
+    public const STATUS_OFFLINE = 'OFFLINE';
+
+    public const STATUS_ANOMALY = 'ANOMALY';
 
     public const DEFAULT_UNIT = 'L';
 
@@ -50,6 +56,8 @@ class OilLog extends Model
         'unit',
         'raw_value',
         'status',
+        'is_anomaly',
+        'anomaly_reason',
         'payload',
         'recorded_at',
     ];
@@ -60,6 +68,7 @@ class OilLog extends Model
     protected $casts = [
         'oil_level' => 'float',
         'raw_value' => 'float',
+        'is_anomaly' => 'boolean',
         'payload' => 'array',
         'recorded_at' => 'datetime',
     ];
@@ -117,13 +126,77 @@ class OilLog extends Model
         return self::STATUS_CRITICAL;
     }
 
+    /**
+     * Detect tilt/pan-flip or extreme transient spike anomalies so they can be
+     * flagged on logs and excluded from dx/dt linear regression.
+     *
+     * @return array{is_anomaly: bool, reason: string|null}
+     */
+    public static function evaluateAnomaly(Machine $machine, float $oilLevel, string $unit, CarbonInterface $recordedAt): array
+    {
+        $extremeLowMax = (float) config('oil_monitoring.anomaly.extreme_low_max', 1.0);
+
+        if ($oilLevel <= $extremeLowMax) {
+            return [
+                'is_anomaly' => true,
+                'reason' => "Pembacaan ekstrem rendah (<= {$extremeLowMax} {$unit}), indikasi bak miring atau dibalik.",
+            ];
+        }
+
+        $jumpMinutes = max(1, (int) config('oil_monitoring.anomaly.jump_window_minutes', 5));
+        $maxJump = (float) config(
+            "oil_monitoring.anomaly.max_jump_by_unit.{$unit}",
+            config('oil_monitoring.anomaly.default_max_jump', 15.0)
+        );
+
+        $previousValid = self::query()
+            ->where('machine_id', $machine->id)
+            ->where('is_anomaly', false)
+            ->where('recorded_at', '<=', $recordedAt)
+            ->orderByDesc('recorded_at')
+            ->orderByDesc('id')
+            ->first();
+
+        if ($previousValid !== null) {
+            $secondsDiff = abs($recordedAt->getTimestamp() - $previousValid->recorded_at->getTimestamp());
+            $delta = abs($oilLevel - $previousValid->oil_level);
+
+            if ($secondsDiff <= ($jumpMinutes * 60) && $delta >= $maxJump) {
+                $roundedDelta = round($delta, 2);
+
+                return [
+                    'is_anomaly' => true,
+                    'reason' => "Perubahan ekstrem {$roundedDelta} {$unit} dalam {$secondsDiff} detik, indikasi bak miring atau dibalik.",
+                ];
+            }
+        }
+
+        return [
+            'is_anomaly' => false,
+            'reason' => null,
+        ];
+    }
+
     public static function badgeToneForStatus(?string $status): string
     {
         return match ($status) {
             self::STATUS_NORMAL => 'success',
             self::STATUS_WARNING => 'warning',
             self::STATUS_CRITICAL => 'danger',
+            self::STATUS_ANOMALY => 'info',
             default => 'neutral',
+        };
+    }
+
+    public static function labelForStatus(?string $status): string
+    {
+        return match ($status) {
+            self::STATUS_ANOMALY => 'ANOMALI',
+            self::STATUS_OFFLINE => 'OFFLINE',
+            self::STATUS_NORMAL => 'NORMAL',
+            self::STATUS_WARNING => 'WARNING',
+            self::STATUS_CRITICAL => 'CRITICAL',
+            default => 'NO DATA',
         };
     }
 }

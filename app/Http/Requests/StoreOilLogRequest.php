@@ -17,14 +17,12 @@ class StoreOilLogRequest extends FormRequest
      */
     public function rules(): array
     {
-        $area = (string) config('oil_monitoring.area', 'WWD');
-
         return [
             'machine_number' => [
                 'required',
                 'string',
                 'max:255',
-                Rule::exists('machines', 'machine_number')->where('area', $area),
+                Rule::exists('machines', 'machine_number'),
             ],
             'device_id' => ['nullable', 'string', 'max:100'],
             'oil_level' => ['required', 'numeric', 'min:0', 'max:100000'],
@@ -40,7 +38,7 @@ class StoreOilLogRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'machine_number.exists' => 'Machine number is not registered in the WWD area.',
+            'machine_number.exists' => 'Machine number is not registered in the machine master.',
         ];
     }
 }

@@ -375,6 +375,11 @@ Route::middleware([
     Route::post('/greasings/{greasing}/findings', [GreasingController::class, 'storeFinding'])->name('greasings.findings.store');
     Route::patch('/greasings/{greasing}/findings/{finding}', [GreasingController::class, 'updateFinding'])->name('greasings.findings.update');
     Route::delete('/greasings/{greasing}/findings/{finding}', [GreasingController::class, 'destroyFinding'])->name('greasings.findings.destroy');
+
+    Route::get('/oil-level-monitoring', [OilLevelMonitoringController::class, 'index'])->name('oil-level-monitoring.index');
+    Route::get('/oil-level-monitoring/overview-data', [OilLevelMonitoringController::class, 'overviewData'])->name('oil-level-monitoring.overview-data');
+    Route::get('/oil-level-monitoring/{machine:machine_number}', [OilLevelMonitoringController::class, 'show'])->name('oil-level-monitoring.show');
+    Route::get('/oil-level-monitoring/{machine:machine_number}/data', [OilLevelMonitoringController::class, 'data'])->name('oil-level-monitoring.data');
 });
 
 // Oil Audit is a permanent WWD-only business rule (see OilAudit::AREA), not
@@ -402,9 +407,6 @@ Route::middleware([
 
     Route::get('/reports/oil-audit', [OilAuditReportController::class, 'index'])->name('reports.oil-audit');
     Route::get('/reports/gearbox', [GearboxReportController::class, 'index'])->name('reports.gearbox');
-
-    Route::get('/oil-level-monitoring', [OilLevelMonitoringController::class, 'index'])->name('oil-level-monitoring.index');
-    Route::get('/oil-level-monitoring/data', [OilLevelMonitoringController::class, 'data'])->name('oil-level-monitoring.data');
 });
 
 // Manual rows and PM row remarks of Gearbox Report Data (WWD-only). The prefix is deliberately not

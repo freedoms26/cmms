@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -80,6 +81,19 @@ class Machine extends Model
     public function latestOilLog(): HasOne
     {
         return $this->hasOne(OilLog::class)->latestOfMany(['recorded_at', 'id']);
+    }
+
+    /**
+     * @return HasOne<OilLog, $this>
+     */
+    public function latestValidOilLog(): HasOne
+    {
+        return $this->hasOne(OilLog::class)->ofMany(
+            ['recorded_at' => 'max', 'id' => 'max'],
+            function (Builder $query): void {
+                $query->where('is_anomaly', false);
+            }
+        );
     }
 
     /**

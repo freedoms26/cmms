@@ -209,7 +209,7 @@
             <path d="M5 13c2.5-1.5 4.5 1.5 7 0s4.5-1.5 7 0" />
             <path d="M9 8h6" />',
             'visible' =>
-            $hasWwdArea && ($isAdmin || $isKoordinator || $isPic || $isSupervisor),
+            $isAdmin || $isKoordinator || $isPic || $isSupervisor,
             ],
             [
             'route' => route('predictive.index'),
