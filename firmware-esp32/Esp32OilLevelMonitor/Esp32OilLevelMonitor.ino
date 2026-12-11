@@ -13,7 +13,7 @@ const char* API_KEY       = SECRET_API_KEY;
 // MACHINE_NUMBER harus sama persis dengan nomor mesin yang terdaftar di Machine Master FreeDOMS
 // (berlaku untuk area mana pun, tidak terbatas WWD).
 // DEVICE_ID adalah label unik perangkat ESP32 yang otomatis tercatat di tabel oil_logs tanpa perlu didaftarkan lebih dulu.
-const char* MACHINE_NUMBER = "WWD-NDE-01";
+const char* MACHINE_NUMBER = "SE01";
 const char* DEVICE_ID      = "ESP32-WWD-01";
 const char* OIL_UNIT       = "cm"; // Ubah ke "L" setelah kalibrasi ke Liter
 
