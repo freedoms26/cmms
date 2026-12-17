@@ -6,7 +6,10 @@ use App\Models\Machine;
 use App\Models\OilAudit;
 use App\Models\OilAuditFollowUp;
 use App\Models\OilAuditFollowUpProblem;
+use App\Services\OilAuditDashboard;
+use App\Support\AuditWeeks;
 use Carbon\Carbon;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -87,8 +90,28 @@ class OilAuditReportController extends Controller
             ->filter(fn ($m) => $m >= 1 && $m <= 12)
             ->values()
             ->all();
+        $weeks = AuditWeeks::parse($request->input('week', []));
         $search = trim((string) $request->input('search', ''));
         $notAuditedWeek = $request->boolean('not_audited_week');
+        $tab = $request->input('tab') === 'dashboard' ? 'dashboard' : 'machines';
+
+        if ($tab === 'dashboard') {
+            return view('reports.oil-audit.index', [
+                'tab' => $tab,
+                'dashboard' => (new OilAuditDashboard($machineType, $year, $months, $weeks))->toArray(),
+                'machineTypes' => $this->baseScope()->distinct()->orderBy('machine_type')->pluck('machine_type'),
+                'years' => $this->auditYears($year),
+                'conditions' => OilAudit::CONDITION_LABELS,
+                'selectedArea' => $area,
+                'selectedMachineType' => $machineType,
+                'selectedConditions' => $conditions,
+                'selectedYear' => $year,
+                'selectedMonths' => $months,
+                'weekOptions' => $this->weekOptions($year, true),
+                'selectedWeeks' => $weeks,
+                'search' => $search,
+            ]);
+        }
 
         // Monday-Sunday, Asia/Jakarta — same week-boundary convention as
         // WeeklyPlanController/SmallPmScheduler. audit_date (not audited_at)
@@ -98,7 +121,7 @@ class OilAuditReportController extends Controller
         $weekEnd = Carbon::now('Asia/Jakarta')->endOfWeek();
         $weekRange = [$weekStart->toDateString(), $weekEnd->toDateString()];
 
-        $query = $this->filteredQuery($area, $machineType, $conditions, $year, $months, $search);
+        $query = $this->filteredQuery($area, $machineType, $conditions, $year, $months, $weeks, $search);
 
         // Drill-down from the "Audited This Week" card below: on top of
         // whatever table filters are active, narrow to machines with no
@@ -155,24 +178,17 @@ class OilAuditReportController extends Controller
         $optionsScope = $this->baseScope()->when($area, fn (Builder $q) => $q->where('area', $area));
         $machineTypes = (clone $optionsScope)->distinct()->orderBy('machine_type')->pluck('machine_type');
 
-        $minDate = OilAudit::where('area', self::AUDIT_AREA)->whereIn('machine_type', self::auditMachineTypes())->min('audited_at');
-        $maxDate = OilAudit::where('area', self::AUDIT_AREA)->whereIn('machine_type', self::auditMachineTypes())->max('audited_at');
-        $years = $minDate
-            ? range((int) Carbon::parse($maxDate)->format('Y'), (int) Carbon::parse($minDate)->format('Y'))
-            : [];
-        if ($year && ! in_array($year, $years, true)) {
-            $years[] = $year;
-        }
-        rsort($years);
+        $years = $this->auditYears($year);
 
         // The analysis panels share ONE scope: the report filters
         // Area / Machine Type / Year / Month (anchored to the finding's
         // parent audit). `search` and `condition` intentionally do NOT
         // touch the analysis — it stays a stable view of the whole
         // filtered period, not the current text query.
-        $analysisFilters = [$area, $machineType, $year, $months];
+        $analysisFilters = [$area, $machineType, $year, $months, $weeks];
 
         return view('reports.oil-audit.index', [
+            'tab' => $tab,
             'summary' => $summary,
             'weekAudit' => $weekAudit,
             'notAuditedWeek' => $notAuditedWeek,
@@ -185,6 +201,8 @@ class OilAuditReportController extends Controller
             'selectedConditions' => $conditions,
             'selectedYear' => $year,
             'selectedMonths' => $months,
+            'weekOptions' => $this->weekOptions($year, false),
+            'selectedWeeks' => $weeks,
             'search' => $search,
             'repeatFindingMin' => self::REPEAT_FINDING_MIN,
             'repeatFindingThreshold' => self::REPEAT_FINDING_THRESHOLD,
@@ -192,6 +210,49 @@ class OilAuditReportController extends Controller
             'repeatFindingMachines' => $this->repeatFindingMachines(...$analysisFilters),
             'findingFrequency' => $this->findingFrequency(...$analysisFilters),
         ]);
+    }
+
+    /**
+     * Years that have audits, newest first, plus the selected one.
+     *
+     * @return array<int, int>
+     */
+    private function auditYears(?int $year): array
+    {
+        $minDate = OilAudit::where('area', self::AUDIT_AREA)->whereIn('machine_type', self::auditMachineTypes())->min('audited_at');
+        $maxDate = OilAudit::where('area', self::AUDIT_AREA)->whereIn('machine_type', self::auditMachineTypes())->max('audited_at');
+        $years = $minDate
+            ? range((int) Carbon::parse($maxDate)->format('Y'), (int) Carbon::parse($minDate)->format('Y'))
+            : [];
+        if ($year && ! in_array($year, $years, true)) {
+            $years[] = $year;
+        }
+        rsort($years);
+
+        return $years;
+    }
+
+    /**
+     * Week filter options: weeks with an audit inside the selected year, or
+     * the dashboard's rolling 12 months / every year when no year is picked.
+     *
+     * @return array<string, string>
+     */
+    private function weekOptions(?int $year, bool $dashboard): array
+    {
+        if ($year) {
+            $from = CarbonImmutable::create($year, 1, 1, 0, 0, 0, 'Asia/Jakarta');
+
+            return AuditWeeks::options($from->startOfWeek(), $from->endOfYear()->endOfWeek());
+        }
+
+        if ($dashboard) {
+            $now = CarbonImmutable::now('Asia/Jakarta');
+
+            return AuditWeeks::options($now->subMonthsNoOverflow(11)->startOfMonth()->startOfWeek(), $now->endOfMonth()->endOfWeek());
+        }
+
+        return AuditWeeks::options();
     }
 
     private function baseScope(): Builder
@@ -218,6 +279,7 @@ class OilAuditReportController extends Controller
         array $conditions,
         ?int $year,
         array $months,
+        array $weeks,
         string $search
     ): Builder {
         if ($area) {
@@ -228,8 +290,9 @@ class OilAuditReportController extends Controller
             $query->where('machine_type', $machineType);
         }
 
-        if (! empty($conditions) || $year || ! empty($months)) {
-            $query->whereHas('latestOilAudit', function (Builder $q) use ($conditions, $year, $months) {
+        if (! empty($conditions) || $year || ! empty($months) || ! empty($weeks)) {
+            $query->whereHas('latestOilAudit', function (Builder $q) use ($conditions, $year, $months, $weeks) {
+                AuditWeeks::apply($q, 'audit_date', $weeks);
                 if (! empty($conditions)) {
                     $q->whereIn('condition', $conditions);
                 }
@@ -263,9 +326,10 @@ class OilAuditReportController extends Controller
         array $conditions,
         ?int $year,
         array $months,
+        array $weeks,
         string $search
     ): Builder {
-        return $this->applyFilters($this->baseScope(), $area, $machineType, $conditions, $year, $months, $search);
+        return $this->applyFilters($this->baseScope(), $area, $machineType, $conditions, $year, $months, $weeks, $search);
     }
 
     /**
@@ -275,7 +339,7 @@ class OilAuditReportController extends Controller
      * the WWD + NDE/NDB scope, then narrowed by the shared report filters
      * (Area / Machine Type / Year / Month on the parent audit).
      */
-    private function analysisBase(?string $area, ?string $machineType, ?int $year, array $months): Builder
+    private function analysisBase(?string $area, ?string $machineType, ?int $year, array $months, array $weeks): Builder
     {
         return OilAuditFollowUpProblem::query()
             ->join('oil_audit_follow_ups', 'oil_audit_follow_ups.id', '=', 'oil_audit_follow_up_problems.oil_audit_follow_up_id')
@@ -295,7 +359,8 @@ class OilAuditReportController extends Controller
                 foreach ($months as $m) {
                     $mq->orWhereMonth('oil_audits.audited_at', $m);
                 }
-            }));
+            }))
+            ->tap(fn (Builder $q) => AuditWeeks::apply($q, 'oil_audits.audit_date', $weeks));
     }
 
     /**
@@ -317,9 +382,9 @@ class OilAuditReportController extends Controller
      *
      * @return Collection<int, object{problem: string, finding: string, total: int}>
      */
-    private function problemFrequency(?string $area, ?string $machineType, ?int $year, array $months): Collection
+    private function problemFrequency(?string $area, ?string $machineType, ?int $year, array $months, array $weeks): Collection
     {
-        return $this->analysisBase($area, $machineType, $year, $months)
+        return $this->analysisBase($area, $machineType, $year, $months, $weeks)
             ->groupBy('oil_audit_follow_up_problems.problem', DB::raw($this->findingSql()))
             ->select(
                 'oil_audit_follow_up_problems.problem',
@@ -344,9 +409,9 @@ class OilAuditReportController extends Controller
      *
      * @return Collection<int, object{finding: string, total: int, percent: float}>
      */
-    private function findingFrequency(?string $area, ?string $machineType, ?int $year, array $months): Collection
+    private function findingFrequency(?string $area, ?string $machineType, ?int $year, array $months, array $weeks): Collection
     {
-        $rows = $this->analysisBase($area, $machineType, $year, $months)
+        $rows = $this->analysisBase($area, $machineType, $year, $months, $weeks)
             ->groupBy(DB::raw($this->findingSql()))
             ->select(
                 DB::raw($this->findingSql().' as finding'),
@@ -378,7 +443,7 @@ class OilAuditReportController extends Controller
      *
      * @return Collection<int, object{machine_number: string, events: int}>
      */
-    private function repeatFindingMachines(?string $area, ?string $machineType, ?int $year, array $months): Collection
+    private function repeatFindingMachines(?string $area, ?string $machineType, ?int $year, array $months, array $weeks): Collection
     {
         return OilAuditFollowUp::query()
             ->join('oil_audits', 'oil_audits.id', '=', 'oil_audit_follow_ups.oil_audit_id')
@@ -393,6 +458,7 @@ class OilAuditReportController extends Controller
                     $mq->orWhereMonth('oil_audits.audited_at', $m);
                 }
             }))
+            ->tap(fn (Builder $q) => AuditWeeks::apply($q, 'oil_audits.audit_date', $weeks))
             ->groupBy('oil_audits.machine_number')
             ->havingRaw('COUNT(*) >= ?', [self::REPEAT_FINDING_MIN])
             ->select('oil_audits.machine_number', DB::raw('COUNT(*) as events'))

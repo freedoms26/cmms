@@ -25,18 +25,37 @@
             margin-bottom: 16px;
         }
 
-        .header .brand {
-            font-size: 20px;
-            font-weight: bold;
-            letter-spacing: 2px;
+        .header-layout {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .header-layout td {
+            padding: 0;
+            vertical-align: middle;
+        }
+
+        .header-side {
+            width: 130px;
+        }
+
+        .header-center {
+            text-align: center;
+        }
+
+        .header-logo {
+            text-align: right;
+        }
+
+        .header-logo img {
+            width: 130px;
         }
 
         .header .title {
-            font-size: 12px;
+            font-size: 16px;
+            font-weight: bold;
             text-transform: uppercase;
-            letter-spacing: 3px;
-            color: #475569;
-            margin-top: 2px;
+            letter-spacing: 1px;
         }
 
         section {
@@ -107,12 +126,6 @@
             font-style: italic;
         }
 
-        .checklist-section-title {
-            font-weight: bold;
-            font-size: 10px;
-            margin: 8px 0 4px;
-        }
-
         tfoot td {
             font-weight: bold;
             background: #f8fafc;
@@ -124,12 +137,22 @@
             color: #94a3b8;
             text-align: right;
         }
+
+        @include('pm-schedules.partials.checklist-pdf-styles')
     </style>
 </head>
 <body>
     <div class="header">
-        <div class="brand">FREEDOMS</div>
-        <div class="title">Preventive Maintenance Record</div>
+        {{-- Side cells share one width so the title stays centred on the page. --}}
+        <table class="header-layout">
+            <tr>
+                <td class="header-side"></td>
+                <td class="header-center">
+                    <div class="title">Preventive Maintenance Record</div>
+                </td>
+                <td class="header-side header-logo"><img src="{{ public_path('bekaert-logo.jpg') }}" alt="Bekaert"></td>
+            </tr>
+        </table>
     </div>
 
     <section>
@@ -232,30 +255,7 @@
         @if ($pmSchedule->checklists->isEmpty())
             <p class="muted">No checklist recorded.</p>
         @else
-            @foreach ($checklistSections as $sectionName => $items)
-                <div class="checklist-section-title">{{ $sectionName }}</div>
-                <table class="data">
-                    <thead>
-                        <tr>
-                            <th>Checklist Item</th>
-                            <th>Result</th>
-                            <th>Remarks</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach ($items as $item)
-                            <tr>
-                                <td>{{ $item->machineChecklist->checklist_item ?? '-' }}</td>
-                                <td>
-                                    @php $results = collect($item->results)->pluck('text')->implode(', '); @endphp
-                                    {{ $results !== '' ? $results : '-' }}
-                                </td>
-                                <td>{{ $item->remarks ?: '-' }}</td>
-                            </tr>
-                        @endforeach
-                    </tbody>
-                </table>
-            @endforeach
+            @include('pm-schedules.partials.checklist-pdf-table', ['items' => $checklistItems, 'results' => $checklistResults])
         @endif
     </section>
 

@@ -18,9 +18,9 @@
 
     // One set of inputs serves both layouts: a table from md, a card per item below md.
     $actions = [
-        'clean' => ['label' => 'Clean', 'applies' => fn ($item) => $item->maintenance_type == 'clean'],
-        'check' => ['label' => 'Check', 'applies' => fn ($item) => $item->maintenance_type != 'replace'],
-        'lubrication' => ['label' => 'Lubrication', 'applies' => fn ($item) => $item->maintenance_type == 'lubrication'],
+        'clean' => ['label' => 'Clean', 'applies' => fn ($item) => $item->appliesAction('clean')],
+        'check' => ['label' => 'Check', 'applies' => fn ($item) => $item->appliesAction('check')],
+        'lubrication' => ['label' => 'Lubrication', 'applies' => fn ($item) => $item->appliesAction('lubrication')],
     ];
 @endphp
 
@@ -29,6 +29,9 @@
         <x-ui.page-header title="PM Checklist" :description="$pmSchedule->machine_number . ' · ' . $pmSchedule->machine_type . ' · ' . $pmSchedule->order_number">
             <x-slot:actions>
                 <x-ui.button variant="outline" href="{{ route('pm-schedules.edit', $pmSchedule->id) }}">Back to Fill PM</x-ui.button>
+                @if ($canEditPic)
+                    <x-ui.button variant="outline" onclick="downloadPdfFromJson(this, '{{ route('pm-schedules.checklist-pdf', $pmSchedule) }}')">Export checklist</x-ui.button>
+                @endif
             </x-slot:actions>
         </x-ui.page-header>
 
@@ -249,4 +252,5 @@
             <x-ui.button id="saveRemark">Save note</x-ui.button>
         </div>
     </x-ui.modal>
+    @include('partials.pdf-download-script')
 @endsection

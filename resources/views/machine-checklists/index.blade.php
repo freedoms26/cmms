@@ -21,6 +21,8 @@
             @endif
         </x-ui.page-header>
 
+        @include('machine-checklists.partials.tabs', ['tab' => 'items'])
+
         @if ($canManage)
             @include('partials.master.import-form', ['action' => route('machine-checklists.import'), 'id' => 'fileInput'])
         @endif

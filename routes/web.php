@@ -28,8 +28,10 @@ use App\Http\Controllers\OilLevelMonitoringController;
 use App\Http\Controllers\PicDisciplineEntryController;
 use App\Http\Controllers\PicDisciplineReportController;
 use App\Http\Controllers\PMReportController;
+use App\Http\Controllers\PMChecklistExportController;
 use App\Http\Controllers\PMScheduleController;
 use App\Http\Controllers\PMStatusBoardController;
+use App\Http\Controllers\PmPendingController;
 use App\Http\Controllers\PredictiveController;
 use App\Http\Controllers\PredictiveDataController;
 use App\Http\Controllers\PredictiveOptionController;
@@ -248,6 +250,9 @@ Route::middleware(['auth', 'role:ADMIN,KOORDINATOR'])->prefix('machine-qr')->nam
 // {pm_schedule} show route.
 Route::middleware(['auth', 'role:ADMIN,KOORDINATOR'])->group(function () {
     Route::get('/pm-schedules/export', [PMScheduleController::class, 'export'])->name('pm-schedules.export');
+    Route::get('/machine-checklists/export', [PMChecklistExportController::class, 'index'])->name('machine-checklists.export');
+    Route::get('/machine-checklists/export/blank', [PMChecklistExportController::class, 'blank'])->name('machine-checklists.export.blank');
+    Route::get('/pm-schedules/{pmSchedule}/checklist-pdf', [PMChecklistExportController::class, 'schedule'])->name('pm-schedules.checklist-pdf');
     Route::post('/pm-schedules/{pmSchedule}/reopen-edit', [PMScheduleController::class, 'reopenEdit'])->name('pm-schedules.reopen-edit');
 });
 
@@ -405,6 +410,8 @@ Route::middleware([
     Route::post('/oil-audit-report/start', [OilAuditController::class, 'startDailyAction'])->name('oil-audits.report.start-daily');
     Route::get('/oil-audit-report/{machineNumber}', [OilAuditController::class, 'history'])->name('oil-audits.history');
     Route::delete('/oil-audits/{oilAudit}', [OilAuditController::class, 'destroy'])->name('oil-audits.destroy');
+    Route::post('/oil-audits/priority/{machine}', [OilAuditController::class, 'markPriority'])->name('oil-audits.priority.mark');
+    Route::delete('/oil-audits/priority/{priority}', [OilAuditController::class, 'clearPriority'])->name('oil-audits.priority.clear');
     Route::put('/oil-audits/{oilAudit}/condition', [OilAuditController::class, 'updateCondition'])->name('oil-audits.condition.update');
     Route::post('/oil-audits/{oilAudit}/follow-up', [OilAuditController::class, 'storeFollowUp'])->name('oil-audits.follow-up.store');
     Route::put('/oil-audits/{oilAudit}/follow-up', [OilAuditController::class, 'updateFollowUp'])->name('oil-audits.follow-up.update');
@@ -461,6 +468,20 @@ Route::middleware(['auth', 'role:ADMIN,KOORDINATOR'])->prefix('predictive/master
     Route::post('/problems/{problem}/findings', [PredictiveOptionController::class, 'storeFinding'])->name('findings.store')->whereNumber('problem');
     Route::put('/findings/{finding}', [PredictiveOptionController::class, 'updateFinding'])->name('findings.update')->whereNumber('finding');
     Route::delete('/findings/{finding}', [PredictiveOptionController::class, 'destroyFinding'])->name('findings.destroy')->whereNumber('finding');
+});
+
+// PM Pending: finished-PM remarks that read like leftover work, tracked
+// through the PR flow. SUPERVISOR is view-only through RoleMiddleware (only
+// pm-pending.index is a GET page); PIC may view; ADMIN or the KOORDINATOR of
+// the PM's area may write, re-checked in PmPendingController.
+Route::middleware(['auth', 'role:ADMIN,KOORDINATOR,PIC,SUPERVISOR'])->prefix('pm-pending')->name('pm-pending.')->group(function () {
+    Route::get('/', [PmPendingController::class, 'index'])->name('index');
+    Route::post('/pm/{pmSchedule}/track', [PmPendingController::class, 'track'])->name('track')->whereNumber('pmSchedule');
+    Route::post('/pm/{pmSchedule}/ignore', [PmPendingController::class, 'ignore'])->name('ignore')->whereNumber('pmSchedule');
+    Route::put('/items/{pmPendingItem}', [PmPendingController::class, 'update'])->name('update')->whereNumber('pmPendingItem');
+    Route::post('/items/{pmPendingItem}/reopen', [PmPendingController::class, 'reopen'])->name('reopen')->whereNumber('pmPendingItem');
+    Route::post('/keywords', [PmPendingController::class, 'storeKeyword'])->name('keywords.store');
+    Route::delete('/keywords/{pmPendingKeyword}', [PmPendingController::class, 'destroyKeyword'])->name('keywords.destroy')->whereNumber('pmPendingKeyword');
 });
 
 require __DIR__.'/settings.php';

@@ -696,3 +696,64 @@ test('gearbox flag: the migration backfills saved follow-ups', function () {
     expect($oblak->fresh()->gearbox_problem)->toBe('YES')
         ->and($leak->fresh()->gearbox_problem)->toBe('NO');
 });
+
+// ---------------------------------------------------------------------------
+// Level finding closes the Pantau readings before it
+// ---------------------------------------------------------------------------
+
+test('an action on a level finding also closes the older open Pantau audits of that machine', function () {
+    $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+    $machine = fuMachine();
+    $other = fuMachine();
+    $oldPantau = fuAudit($machine, ['condition' => 'PANTAU', 'audited_at' => now()->subDays(14)]);
+    $olderPantau = fuAudit($machine, ['condition' => 'PANTAU', 'audited_at' => now()->subDays(7)]);
+    $oldHampir = fuAudit($machine, ['condition' => 'HAMPIR_GARIS', 'audited_at' => now()->subDays(10)]);
+    $oldKeruh = fuAudit($machine, ['condition' => 'OLI_KERUH', 'audited_at' => now()->subDays(9)]);
+    $otherMachinePantau = fuAudit($other, ['condition' => 'PANTAU', 'audited_at' => now()->subDays(7)]);
+    $kritis = fuAudit($machine, ['condition' => 'KRITIS', 'audited_at' => now()->subDay()]);
+    $newerPantau = fuAudit($machine, ['condition' => 'PANTAU']);
+
+    $this->actingAs($admin)
+        ->post(route('oil-audits.follow-up.store', $kritis), fuPayload([['Bocor Oli', ['Kapstan 1']]], 'Tambah oli dan ganti seal'))
+        ->assertSessionHasNoErrors()
+        ->assertSessionHas('success', fn ($message) => str_contains($message, '2 temuan lama'));
+
+    foreach ([$oldPantau, $olderPantau] as $audit) {
+        $followUp = $audit->fresh()->followUp;
+        expect($followUp)->not->toBeNull()
+            ->and($followUp->action_taken)->toBe('Tambah oli dan ganti seal')
+            ->and($followUp->problems()->first()->problem)->toBe('Bocor Oli');
+    }
+
+    expect($oldHampir->fresh()->followUp)->toBeNull()
+        ->and($oldKeruh->fresh()->followUp)->toBeNull()
+        ->and($otherMachinePantau->fresh()->followUp)->toBeNull()
+        ->and($newerPantau->fresh()->followUp)->toBeNull();
+});
+
+test('an action on Oli Keruh does not close older Pantau audits', function () {
+    $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+    $machine = fuMachine();
+    $pantau = fuAudit($machine, ['condition' => 'PANTAU', 'audited_at' => now()->subDays(7)]);
+    $keruh = fuAudit($machine, ['condition' => 'OLI_KERUH']);
+
+    $this->actingAs($admin)
+        ->post(route('oil-audits.follow-up.store', $keruh), fuPayload([['Oli Keruh/Hitam', ['Lainnya']]]))
+        ->assertSessionHasNoErrors();
+
+    expect($pantau->fresh()->followUp)->toBeNull();
+});
+
+test('the action list says what was done on a Pantau audit, or that nothing was', function () {
+    $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+    $refilled = fuAudit(fuMachine(), ['condition' => 'PANTAU', 'audit_date' => now()->toDateString()]);
+    OilAuditFollowUp::create(['oil_audit_id' => $refilled->id, 'refill_oil' => true, 'full_check' => false, 'pic_name' => 'PIC', 'actioned_at' => now()]);
+    fuAudit(fuMachine(), ['condition' => 'PANTAU', 'audit_date' => now()->toDateString()]);
+
+    expect($refilled->fresh()->pantauActionLabel())->toBe('Oil refilled');
+
+    $this->actingAs($admin)->get(route('oil-audits.report'))
+        ->assertOk()
+        ->assertSee('Oil refilled')
+        ->assertSee('No action yet');
+});

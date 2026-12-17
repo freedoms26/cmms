@@ -6,6 +6,8 @@
     $fullWidth = true;
     $viewOnly = auth()->user()->isSupervisor();
     $last = $machine->latestOilAudit;
+    $priorities = $machine->activeOilPriorities;
+    $canManagePriority = auth()->user()->isAdmin() || auth()->user()->isKoordinator();
 
     // Condition scale, mildest to worst. Colours carry the severity (they are status, not
     // decoration) and match the "last check" card so a result reads at a glance. Five raw hue
@@ -78,6 +80,49 @@
                         @endif
                     </p>
                 @endif
+            </section>
+        @endif
+
+        @if (session('success'))
+            <x-ui.alert tone="success">{{ session('success') }}</x-ui.alert>
+        @endif
+
+        {{-- Priority is a machine-level flag. Everyone sees it so the auditor knows on scan;
+             only Admin / Koordinator get the buttons (enforced again in the controller). --}}
+        @if ($canManagePriority || $priorities->isNotEmpty())
+            <section @class(['rounded-card border p-5 sm:p-6', 'border-danger/40 bg-danger-light' => $priorities->isNotEmpty(), 'card' => $priorities->isEmpty()]) aria-labelledby="priority-heading">
+                <h2 id="priority-heading" class="text-sm font-semibold text-text">Priority</h2>
+                <ul class="mt-3 space-y-3">
+                    @foreach (\App\Models\MachineOilPriority::TYPES as $type => $label)
+                        @php($active = $priorities->firstWhere('type', $type))
+                        @continue(! $active && ! $canManagePriority)
+                        <li class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                            <div class="min-w-0">
+                                @if ($active)
+                                    <x-ui.badge tone="danger">{{ $label }}</x-ui.badge>
+                                    <p class="mt-1 text-xs text-text-muted">Marked by {{ $active->marked_by_name }}, {{ $active->marked_at->format('d M Y, H:i') }}. Cleared when a follow-up is saved.</p>
+                                @else
+                                    <span class="text-sm text-text">{{ $label }}</span>
+                                @endif
+                            </div>
+                            @if ($canManagePriority)
+                                @if ($active)
+                                    <form method="POST" action="{{ route('oil-audits.priority.clear', $active) }}">
+                                        @csrf
+                                        @method('DELETE')
+                                        <x-ui.button type="submit" variant="ghost">Remove priority</x-ui.button>
+                                    </form>
+                                @else
+                                    <form method="POST" action="{{ route('oil-audits.priority.mark', $machine) }}">
+                                        @csrf
+                                        <input type="hidden" name="type" value="{{ $type }}">
+                                        <x-ui.button type="submit" variant="outline">Mark as priority</x-ui.button>
+                                    </form>
+                                @endif
+                            @endif
+                        </li>
+                    @endforeach
+                </ul>
             </section>
         @endif
 

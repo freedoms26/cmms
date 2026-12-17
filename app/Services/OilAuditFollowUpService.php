@@ -134,27 +134,49 @@ class OilAuditFollowUpService
 
             $this->syncFollowUpProblems($followUp, $validated['problems'] ?? []);
 
-            // Repeating low-priority findings (Oli Keruh / Level Glass
-            // Burem / Pantau): the same follow-up closes the older open ones too,
-            // inside the same transaction. Only on first save — later edits
-            // do not rewrite the older copies.
+            // Repeating low-priority findings (Oli Keruh / Level Glass Burem /
+            // Pantau), and Pantau readings before a level finding: the same
+            // follow-up closes the older open ones too (see
+            // OilAudit::conditionsClosedBy()), inside the same transaction.
+            // Only on first save; later edits do not rewrite the older copies.
             foreach ($oilAudit->olderOpenRepeats()->get() as $older) {
-                $copy = OilAuditFollowUp::create([
-                    'oil_audit_id' => $older->id,
-                    'refill_oil' => $followUp->refill_oil,
-                    'full_check' => $followUp->full_check,
-                    'problem' => $followUp->problem,
-                    'action_taken' => $followUp->action_taken,
-                    'pic_user_id' => $followUp->pic_user_id,
-                    'pic_name' => $followUp->pic_name,
-                    'actioned_at' => $followUp->actioned_at,
-                ]);
-
-                $this->syncFollowUpProblems($copy, $validated['problems'] ?? []);
+                $this->copyTo($followUp, $older);
             }
+
+            app(MachineOilPriorityService::class)->clearForFollowUp($oilAudit, $user);
 
             return $followUp;
         });
+    }
+
+    /**
+     * Close $target with a copy of $source: same action, PIC, action time and
+     * problem/finding tree. Used when one action settles older open audits
+     * (store() above, and the oil-audit:close-stale-repeats command).
+     */
+    public function copyTo(OilAuditFollowUp $source, OilAudit $target): OilAuditFollowUp
+    {
+        $copy = OilAuditFollowUp::create([
+            'oil_audit_id' => $target->id,
+            'refill_oil' => $source->refill_oil,
+            'full_check' => $source->full_check,
+            'problem' => $source->problem,
+            'action_taken' => $source->action_taken,
+            'pic_user_id' => $source->pic_user_id,
+            'pic_name' => $source->pic_name,
+            'actioned_at' => $source->actioned_at,
+        ]);
+
+        $problems = $source->problems()->with('findings')->get()
+            ->map(fn ($problem) => [
+                'problem' => $problem->problem,
+                'findings' => $problem->findings->map(fn ($finding) => ['finding' => $finding->finding])->all(),
+            ])
+            ->all();
+
+        $this->syncFollowUpProblems($copy, $problems);
+
+        return $copy;
     }
 
     /**
