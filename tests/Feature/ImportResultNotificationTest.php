@@ -141,7 +141,7 @@ test('machine checklists import reports imported, duplicate, and skipped counts'
     expect(MachineChecklist::where('machine_type', 'MT-NEW')->exists())->toBeTrue();
 });
 
-test('pm schedules import reports imported, duplicate, and skipped counts', function () {
+test('pm schedules import reports counts and a reason for each row that was not imported', function () {
     $admin = importAdmin();
     $machine = Machine::create(['machine_number' => 'PM-MC1', 'machine_type' => 'TypeA', 'area' => 'WWD']);
 
@@ -162,10 +162,40 @@ test('pm schedules import reports imported, duplicate, and skipped counts', func
         ['PM-MC1', 'TypeA', '2026', 'August', '01-08-26', 'WO-DUP', 'OPEN'],
         ['PM-MC1', 'TypeA', '2026', 'August', '02-08-26', 'WO-NEW', 'OPEN'],
         ['UNKNOWN-MC', 'TypeA', '2026', 'August', '03-08-26', 'WO-SKIP', 'OPEN'],
+        ['', '', '', '', '', '', ''],
+        ['PM-MC1', 'TypeA', '2026', 'August', '2026/08/04', 'WO-BADDATE', 'OPEN'],
+        ['PM-MC1', 'TypeA', '2026', 'August', '05-08-26', '', 'OPEN'],
     ]);
 
     $this->actingAs($admin)->post(route('pm-schedules.import'), ['file' => $csv])->assertRedirect();
 
-    expect(session('pm_schedules_import_result'))->toMatchArray(['imported' => 1, 'duplicate' => 1, 'skipped' => 1]);
+    $result = session('pm_schedules_import_result');
+    expect($result)->toMatchArray(['imported' => 1, 'duplicate' => 1, 'failed' => 3, 'hidden' => 0]);
     expect(PMSchedule::where('order_number', 'WO-NEW')->exists())->toBeTrue();
+
+    expect(collect($result['details'])->map(fn ($d) => [$d['row'], $d['result']])->all())->toBe([
+        [2, 'duplicate'],
+        [4, 'failed'],
+        [6, 'failed'],
+        [7, 'failed'],
+    ]);
+    expect($result['details'][1]['reason'])->toContain('UNKNOWN-MC is not in Machine Master');
+    expect($result['details'][2]['reason'])->toContain('Plan Date "2026/08/04" not recognised');
+    expect($result['details'][3]['reason'])->toBe('Order Number is empty.');
+
+    $this->actingAs($admin)->get(route('pm-schedules.index'))->assertOk();
+});
+
+test('pm schedules import page lists the rows that need a look', function () {
+    $admin = importAdmin();
+
+    $this->actingAs($admin)
+        ->withSession(['pm_schedules_import_result' => [
+            'imported' => 0, 'duplicate' => 0, 'failed' => 1, 'hidden' => 0,
+            'details' => [['row' => 3, 'label' => 'X-1 01-08-26', 'result' => 'failed', 'reason' => 'Machine Number X-1 is not in Machine Master.']],
+        ]])
+        ->get(route('pm-schedules.index'))
+        ->assertOk()
+        ->assertSee('Rows that need a look (1)')
+        ->assertSee('Machine Number X-1 is not in Machine Master.');
 });

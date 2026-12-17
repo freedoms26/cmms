@@ -191,9 +191,23 @@ class PMScheduleController extends Controller
             'file' => 'required|file|mimes:csv,txt,xlsx,xls',
         ]);
 
-        Excel::import(new PMScheduleImport, $request->file('file'));
+        $import = new PMScheduleImport;
 
-        return back()->with('success', 'PM Schedule imported successfully');
+        try {
+            Excel::import($import, $request->file('file'));
+        } catch (\Throwable $e) {
+            report($e);
+
+            return back()->with('error', 'The import could not be read. Check the file format (.csv, .xlsx, or .xls) and the column order.');
+        }
+
+        return back()->with('pm_schedules_import_result', [
+            'imported' => $import->imported,
+            'duplicate' => $import->duplicate,
+            'failed' => $import->failed,
+            'details' => $import->details,
+            'hidden' => $import->hiddenDetails,
+        ]);
     }
 
     public function create()

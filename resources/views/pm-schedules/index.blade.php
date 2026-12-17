@@ -37,13 +37,11 @@
         @if (session('warning'))
             <x-ui.alert tone="warning">{{ session('warning') }}</x-ui.alert>
         @endif
+        @if (session('error'))
+            <x-ui.alert tone="danger">{{ session('error') }}</x-ui.alert>
+        @endif
         @if (session('pm_schedules_import_result'))
-            @php($importResult = session('pm_schedules_import_result'))
-            <x-ui.alert tone="info" title="Import result">
-                <span class="font-semibold">{{ $importResult['imported'] }}</span> imported,
-                <span class="font-semibold">{{ $importResult['duplicate'] }}</span> duplicate,
-                <span class="font-semibold">{{ $importResult['skipped'] }}</span> skipped or invalid.
-            </x-ui.alert>
+            @include('pm-schedules.partials.import-result')
         @endif
 
         {{-- Filters: plain GET form, same parameter names as before. Every field sits in one
