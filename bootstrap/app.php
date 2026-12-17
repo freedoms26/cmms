@@ -4,13 +4,18 @@ use App\Http\Middleware\EnsureMlApiToken;
 use App\Http\Middleware\EnsureUserHasArea;
 use App\Http\Middleware\RoleMiddleware;
 use App\Http\Middleware\VerifyEsp32ApiKey;
+use App\Support\DatabaseUnavailable;
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Auth\Middleware\Authenticate;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Middleware\SubstituteBindings;
+use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -60,4 +65,44 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*'),
         );
+
+        // The database host refusing connections is an infrastructure
+        // hiccup, not a code bug, so it always gets the plain-language page,
+        // even with APP_DEBUG on. The full exception still goes to the log.
+        $exceptions->render(function (Throwable $e, Request $request) {
+            if (! DatabaseUnavailable::matches($e)) {
+                return null;
+            }
+
+            if ($request->is('api/*') || $request->expectsJson()) {
+                return response()->json([
+                    'message' => 'Database sedang tidak bisa dihubungi. Coba lagi dalam 1 menit.',
+                ], 503, ['Retry-After' => '60']);
+            }
+
+            return response()->view('errors.database', [
+                'isRead' => $request->isMethod('GET') || $request->isMethod('HEAD'),
+                'code' => DatabaseUnavailable::code($e),
+                'time' => now(),
+            ], 503, ['Retry-After' => '60']);
+        });
+
+        // Production never shows the debug page, even if APP_DEBUG was left
+        // on in the server's .env.
+        $exceptions->render(function (Throwable $e, Request $request) {
+            // Callbacks run before Laravel's own handling of validation
+            // redirects, login redirects and abort() responses, so those
+            // must pass through untouched.
+            if (! app()->isProduction()
+                || $e instanceof HttpExceptionInterface
+                || $e instanceof HttpResponseException
+                || $e instanceof AuthenticationException
+                || $e instanceof ValidationException
+                || $request->is('api/*')
+                || $request->expectsJson()) {
+                return null;
+            }
+
+            return response()->view('errors.500', ['time' => now()], 500);
+        });
     })->create();

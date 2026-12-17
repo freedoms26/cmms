@@ -85,6 +85,7 @@ Semua komponen meneruskan atribut tambahan (`wire:*`, `x-*`, `data-*`, `id`, `na
 - Bahasa mengikuti halaman yang sudah ada. Label tombol menyebut aksinya ("Simpan jadwal", "Mulai PM"), bukan "Submit" atau "Klik di sini".
 - Tidak ada em dash di teks UI. Pakai koma, titik, titik dua, atau kurung.
 - Empty state menyebut sebabnya dan langkah berikutnya, bukan "Tidak ada data".
+- Halaman error (`resources/views/errors/`) sengaja berbahasa Indonesia (keputusan user 2026-12-17): yang melihatnya teknisi yang sedang panik di tengah pekerjaan. Setiap halaman menyebut apa yang terjadi, apakah isian tersimpan, dan langkah berikutnya. Halaman ini self-contained (CSS inline, tanpa `@vite`, `auth()`, atau session) karena harus tetap tampil saat database mati. Error koneksi database ditangani di `bootstrap/app.php` lewat `App\Support\DatabaseUnavailable`.
 
 ## Aksesibilitas dan HP
 
