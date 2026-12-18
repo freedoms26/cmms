@@ -6,6 +6,24 @@
     @php
         $fullWidth = true;
         $label = 'text-xs font-medium text-text-muted';
+        $onDashboard = $tab === 'dashboard';
+        // Tabs keep the shared filters; the drill-down and pagination belong to the Machines list only.
+        $tabQuery = request()->except(['tab', 'page', 'not_audited_week']);
+        $tabs = [
+            'machines' => ['label' => 'Machine Status', 'href' => route('reports.oil-audit', $tabQuery)],
+            'dashboard' => ['label' => 'Trends', 'href' => route('reports.oil-audit', array_merge($tabQuery, ['tab' => 'dashboard']))],
+        ];
+    @endphp
+
+    @if ($onDashboard)
+        <div class="space-y-5">
+            <x-ui.page-header title="Oil Audit Report" description="Summary of oil audit findings, follow-up, and audit coverage." />
+            @include('reports.oil-audit.partials.tabs')
+            @include('reports.oil-audit.partials.filters')
+            @include('reports.oil-audit.partials.dashboard')
+        </div>
+    @else
+    @php
         $historyUrl = fn ($machineNumber) => route('oil-audits.history', [$machineNumber, 'from' => 'report', 'return' => request()->getQueryString() ?? '']);
         $maxProblemTotal = (int) $problemFrequency->max('total');
         $maxRepeat = (int) $repeatFindingMachines->max('events');
@@ -20,45 +38,8 @@
     <div class="space-y-5">
         <x-ui.page-header title="Oil Audit Report" description="Every machine in Oil Audit scope, one row each, with its latest audit." />
 
-        {{-- Filters: plain GET; the multi-selects sit last so their open lists never cover a control. --}}
-        <form method="GET" class="card flex flex-col gap-3 p-4 sm:flex-row sm:flex-wrap sm:items-end">
-            <div class="grid gap-1.5 sm:w-64">
-                <label for="ro-search" class="{{ $label }}">Search</label>
-                <input id="ro-search" type="text" name="search" value="{{ $search }}" placeholder="Machine Number / Type / Description" class="input lg:min-h-9">
-            </div>
-            <div class="grid gap-1.5 sm:w-44">
-                <label for="ro-type" class="{{ $label }}">Machine Type</label>
-                <select id="ro-type" name="machine_type" class="select lg:min-h-9">
-                    <option value="">All Machine Types</option>
-                    @foreach ($machineTypes as $type)
-                        <option value="{{ $type }}" @selected($selectedMachineType === $type)>{{ $type }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <div class="grid gap-1.5 sm:w-52">
-                <label for="ro-year" class="{{ $label }}">Year</label>
-                <select id="ro-year" name="year" class="select lg:min-h-9">
-                    <option value="">All Years (latest audit)</option>
-                    @foreach ($years as $y)
-                        <option value="{{ $y }}" @selected($selectedYear == $y)>{{ $y }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <div class="grid gap-1.5">
-                <span class="{{ $label }}">Condition</span>
-                <x-checkbox-dropdown name="condition" label="Condition" :options="$conditions" :selected="$selectedConditions" />
-            </div>
-            <div class="grid gap-1.5">
-                <span class="{{ $label }}">Month</span>
-                <x-checkbox-dropdown name="month" label="Month"
-                    :options="collect(range(1, 12))->mapWithKeys(fn ($m) => [$m => \Carbon\Carbon::create(null, $m, 1)->format('F')])->all()"
-                    :selected="$selectedMonths" />
-            </div>
-            <div class="flex gap-2 sm:ml-auto">
-                <x-ui.button type="submit" class="flex-1 sm:flex-none lg:min-h-9">Filter</x-ui.button>
-                <x-ui.button variant="ghost" href="{{ route('reports.oil-audit') }}" class="lg:min-h-9">Reset</x-ui.button>
-            </div>
-        </form>
+        @include('reports.oil-audit.partials.tabs')
+        @include('reports.oil-audit.partials.filters')
 
         {{-- Standing sanity check: always full oil-audit scope, independent of the filters above. --}}
         <section class="card flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between" aria-labelledby="ro-week-audit">
@@ -260,5 +241,6 @@
                 });
             });
         </script>
+    @endif
     @endif
 @endsection

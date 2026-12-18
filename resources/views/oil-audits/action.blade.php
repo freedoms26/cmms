@@ -39,6 +39,13 @@
                         <a href="{{ $historyUrl($audit) }}" class="flex min-w-0 items-center justify-between gap-3 rounded-control border border-border bg-surface px-3 py-3 transition-colors hover:border-warning">
                             <div class="min-w-0">
                                 <p class="truncate font-semibold text-text">{{ $audit->machine_number }}</p>
+                                @if ($audit->machine?->activeOilPriorities->isNotEmpty())
+                                    <p class="my-1 flex flex-wrap gap-1">
+                                        @foreach ($audit->machine->activeOilPriorities as $priority)
+                                            <x-ui.badge tone="danger">Priority: {{ $priority->typeLabel() }}</x-ui.badge>
+                                        @endforeach
+                                    </p>
+                                @endif
                                 <p class="truncate text-xs text-text-muted">Checked {{ $audit->audited_at->format('d M Y, H:i') }} · {{ $audit->audited_by_name }}</p>
                             </div>
                             <span class="shrink-0 wrap-anywhere rounded-full px-2.5 py-1 text-xs font-bold {{ $colors['badge'] }}">{{ $audit->conditionLabel() }}</span>
@@ -308,7 +315,14 @@
                                         @endif
                                     </td>
                                     <td>
-                                        @if (! $audit->needsFollowUp())
+                                        {{-- Pantau is never a pending finding, but it can carry an action (refill / full check): say which, or that there is none yet. --}}
+                                        @if ($audit->condition === 'PANTAU')
+                                            @if ($pantauAction = $audit->pantauActionLabel())
+                                                <x-ui.badge tone="success">{{ $pantauAction }}</x-ui.badge>
+                                            @else
+                                                <span class="whitespace-nowrap text-text-muted">No action yet</span>
+                                            @endif
+                                        @elseif (! $audit->needsFollowUp())
                                             <span class="text-text-muted">-</span>
                                         @elseif ($audit->followUp)
                                             <x-ui.badge tone="success">Completed</x-ui.badge>

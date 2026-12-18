@@ -68,6 +68,14 @@ class Machine extends Model
     }
 
     /**
+     * @return HasMany<MachineOilPriority, $this>
+     */
+    public function activeOilPriorities(): HasMany
+    {
+        return $this->hasMany(MachineOilPriority::class)->whereNull('cleared_at')->orderBy('marked_at');
+    }
+
+    /**
      * @return HasMany<OilLog, $this>
      */
     public function oilLogs(): HasMany

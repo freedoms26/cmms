@@ -6,10 +6,12 @@ use App\Exceptions\DuplicateOilAuditException;
 use App\Http\Controllers\Concerns\HandlesActivityConflict;
 use App\Models\ActivityMonitorClosure;
 use App\Models\Machine;
+use App\Models\MachineOilPriority;
 use App\Models\OilAudit;
 use App\Models\OilAuditFollowUp;
 use App\Models\User;
 use App\Services\ActiveActivityResolver;
+use App\Services\MachineOilPriorityService;
 use App\Services\OilAuditCreateService;
 use App\Services\OilAuditFollowUpService;
 use Carbon\Carbon;
@@ -207,7 +209,7 @@ class OilAuditController extends Controller
 
     public function entry(string $machineNumber): View|RedirectResponse
     {
-        $machine = Machine::with('latestOilAudit.followUp')
+        $machine = Machine::with(['latestOilAudit.followUp', 'activeOilPriorities'])
             ->where('machine_number', trim($machineNumber))
             ->where('area', self::AUDIT_AREA)
             ->whereIn('machine_type', self::auditMachineTypes())
@@ -350,7 +352,7 @@ class OilAuditController extends Controller
             ->whereIn('machine_type', self::auditMachineTypes())
             ->whereIn('condition', self::ACTION_CARD_CONDITIONS)
             ->whereDoesntHave('followUp')
-            ->with('machine')
+            ->with('machine.activeOilPriorities')
             ->latest('audited_at')
             ->limit(8)
             ->get();
@@ -679,6 +681,42 @@ class OilAuditController extends Controller
      * 'area:WWD' middleware. Its follow-up (problems + findings) is removed
      * by the FK cascade chain.
      */
+    public function markPriority(Request $request, Machine $machine): RedirectResponse
+    {
+        $this->authorizePriority($request, $machine);
+
+        $validated = $request->validate([
+            'type' => ['required', Rule::in(array_keys(MachineOilPriority::TYPES))],
+        ]);
+
+        app(MachineOilPriorityService::class)->mark($machine, $validated['type'], $request->user());
+
+        return back()->with('success', MachineOilPriority::TYPES[$validated['type']]." marked as priority for {$machine->machine_number}.");
+    }
+
+    public function clearPriority(Request $request, MachineOilPriority $priority): RedirectResponse
+    {
+        $this->authorizePriority($request, $priority->machine);
+        abort_unless($priority->cleared_at === null, 404);
+
+        app(MachineOilPriorityService::class)->clear($priority, $request->user());
+
+        return back()->with('success', "{$priority->typeLabel()} priority removed for {$priority->machine->machine_number}.");
+    }
+
+    private function authorizePriority(Request $request, Machine $machine): void
+    {
+        abort_unless(
+            $request->user()->isAdmin() || $request->user()->isKoordinator(),
+            403,
+            'Only an Admin or a WWD Koordinator can change a machine priority.'
+        );
+        abort_unless(
+            $machine->area === self::AUDIT_AREA && in_array($machine->machine_type, self::auditMachineTypes(), true),
+            404
+        );
+    }
+
     public function destroy(Request $request, OilAudit $oilAudit): RedirectResponse
     {
         abort_unless(

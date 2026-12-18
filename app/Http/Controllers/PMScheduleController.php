@@ -191,9 +191,23 @@ class PMScheduleController extends Controller
             'file' => 'required|file|mimes:csv,txt,xlsx,xls',
         ]);
 
-        Excel::import(new PMScheduleImport, $request->file('file'));
+        $import = new PMScheduleImport;
 
-        return back()->with('success', 'PM Schedule imported successfully');
+        try {
+            Excel::import($import, $request->file('file'));
+        } catch (\Throwable $e) {
+            report($e);
+
+            return back()->with('error', 'The import could not be read. Check the file format (.csv, .xlsx, or .xls) and the column order.');
+        }
+
+        return back()->with('pm_schedules_import_result', [
+            'imported' => $import->imported,
+            'duplicate' => $import->duplicate,
+            'failed' => $import->failed,
+            'details' => $import->details,
+            'hidden' => $import->hiddenDetails,
+        ]);
     }
 
     public function create()
@@ -613,9 +627,16 @@ class PMScheduleController extends Controller
             fn ($item) => ($item->qty ?? 0) * ($item->sparepart->price ?? 0)
         );
 
-        $checklistSections = $pmSchedule->checklists->groupBy(
-            fn ($item) => $item->machineChecklist->section ?? 'Others'
-        );
+        // Same box layout as the checklist export: every item of this machine
+        // type, plus any saved item whose master row has since moved to
+        // another type, so no recorded result drops out of the record.
+        $checklistResults = $pmSchedule->checklists->keyBy('machine_checklist_id');
+        $checklistItems = MachineChecklist::query()
+            ->where('machine_type', $pmSchedule->machine_type)
+            ->orWhereIn('id', $checklistResults->keys())
+            ->orderBy('section_order')
+            ->orderBy('item_order')
+            ->get();
 
         $statusLabel = $pmSchedule->status
             ? ucwords(strtolower(str_replace('_', ' ', $pmSchedule->status)))
@@ -627,7 +648,8 @@ class PMScheduleController extends Controller
             $pdf = Pdf::loadView('pm-schedules.pdf', [
                 'pmSchedule' => $pmSchedule,
                 'totalCost' => $totalCost,
-                'checklistSections' => $checklistSections,
+                'checklistItems' => $checklistItems,
+                'checklistResults' => $checklistResults,
                 'statusLabel' => $statusLabel,
                 'planDate' => $formatDate($pmSchedule->plan_date),
                 'dueDate' => $formatDate($pmSchedule->due_date),

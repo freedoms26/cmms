@@ -34,7 +34,13 @@
     </dl>
 
     <div class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
-        @if ($audit->needsFollowUp() && ! $audit->followUp)
+        @if ($audit->condition === 'PANTAU')
+            @if ($pantauAction = $audit->pantauActionLabel())
+                <x-ui.badge tone="success">{{ $pantauAction }}</x-ui.badge>
+            @else
+                <span class="text-sm text-text-muted">No action yet</span>
+            @endif
+        @elseif ($audit->needsFollowUp() && ! $audit->followUp)
             <x-ui.badge tone="warning">Follow up diperlukan</x-ui.badge>
         @elseif ($audit->followUp)
             <x-ui.badge tone="success">Action selesai</x-ui.badge>

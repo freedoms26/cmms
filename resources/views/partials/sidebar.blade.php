@@ -73,6 +73,7 @@
         $todayActivityActive = request()->routeIs('today-activity.*');
         $pmScheduleActive = request()->routeIs('pm-schedules.*');
         $weeklyPlanActive = request()->routeIs('weekly-plan.*');
+        $pmPendingActive = request()->routeIs('pm-pending.*');
         $emailNotificationActive = request()->routeIs('email-notifications.*');
         $backupActive = request()->routeIs('backup.*');
         $importTemplateActive = request()->routeIs('import-templates');
@@ -111,7 +112,7 @@
         $machineHistoryActive = request()->routeIs('machine-history.*') && ! $cameFromReportPm && ! $cameFromReportMachine;
         @endphp
         <nav class="flex-1 overflow-y-auto overscroll-contain px-3 pb-4 text-sm" x-data="{
-            openGroup: '{{ $dashboardActive || $todayActivityActive || $pmScheduleActive || $weeklyPlanActive || $oilAuditActive || $oilAuditActionActive || $oilLevelMonitoringActive || $predictiveActive || $greasingActive || $smallPmActive ? 'main' :
+            openGroup: '{{ $dashboardActive || $todayActivityActive || $pmScheduleActive || $weeklyPlanActive || $pmPendingActive || $oilAuditActive || $oilAuditActionActive || $oilLevelMonitoringActive || $predictiveActive || $greasingActive || $smallPmActive ? 'main' :
                         ($machineActive || $machineQrActive || $groupActive || $smallPmRowActive || $sparepartActive || $measurementActive || $checklistActive || $problemCategoryActive || $problemFindingsActive || $predictiveMasterActive ? 'master' :
                         ($machineHistoryActive || $reportActive ? 'report' : 'system')) }}',
             openSubmenu: '{{ $reportActive ? 'reports' : '' }}'
@@ -175,6 +176,20 @@
             <path d="M7 18h6" />',
             'visible' =>
             $isAdmin || $isKoordinator || $isSupervisor,
+            ],
+            [
+            'route' => route('pm-pending.index'),
+            'label' => 'PM Pending',
+            'active' => $pmPendingActive,
+            // clipboard with a clock: PM work still waiting
+            'icon' => '
+            <rect width="8" height="4" x="8" y="2" rx="1" />
+            <path d="M16 4h2a2 2 0 0 1 2 2v4" />
+            <path d="M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h4" />
+            <circle cx="16" cy="16" r="6" />
+            <path d="M16 13v3l2 1" />',
+            'visible' =>
+            $isAdmin || $isKoordinator || $isPic || $isSupervisor,
             ],
             [
             'route' => route('oil-audits.scan'),

@@ -168,26 +168,72 @@ class OilAudit extends Model
      */
     public const LOW_PRIORITY_CONDITIONS = ['OLI_KERUH', 'GLASS_BUREM', 'PANTAU'];
 
+    /** Oil level below the line: an action on one of these also settles the PANTAU readings before it. */
+    public const LEVEL_FINDING_CONDITIONS = ['HAMPIR_GARIS', 'PAS_GARIS', 'KRITIS'];
+
     /**
-     * Older, still-open audits of the same machine with the same
-     * low-priority condition as this one (empty for any other condition).
+     * Which older open conditions an action on $condition also closes:
+     * a low-priority condition closes its own repeats; a level finding
+     * closes the PANTAU audits before it (the level was dealt with, so the
+     * earlier "watch the level" readings are settled too). Older level
+     * findings are never closed this way: each needs its own action.
+     *
+     * @return array<int, string>
+     */
+    public static function conditionsClosedBy(string $condition): array
+    {
+        if (in_array($condition, self::LOW_PRIORITY_CONDITIONS, true)) {
+            return [$condition];
+        }
+
+        if (in_array($condition, self::LEVEL_FINDING_CONDITIONS, true)) {
+            return ['PANTAU'];
+        }
+
+        return [];
+    }
+
+    /**
+     * Older, still-open audits of the same machine that an action on this
+     * audit also closes (see conditionsClosedBy()).
      *
      * @return Builder<OilAudit>
      */
     public function olderOpenRepeats(): Builder
     {
+        $closes = self::conditionsClosedBy($this->condition);
+
         $query = self::query()
             ->where('machine_id', $this->machine_id)
-            ->where('condition', $this->condition)
+            ->whereIn('condition', $closes)
             ->where('id', '!=', $this->id)
             ->where('audited_at', '<', $this->audited_at)
             ->whereDoesntHave('followUp');
 
-        if (! in_array($this->condition, self::LOW_PRIORITY_CONDITIONS, true)) {
+        if (empty($closes)) {
             $query->whereRaw('1 = 0');
         }
 
         return $query;
+    }
+
+    /**
+     * What was done on a PANTAU audit, for the Action list: null when no
+     * action is recorded yet.
+     */
+    public function pantauActionLabel(): ?string
+    {
+        $followUp = $this->followUp;
+
+        if ($this->condition !== 'PANTAU' || ! $followUp) {
+            return null;
+        }
+
+        return match (true) {
+            $followUp->refill_oil && $followUp->full_check => 'Oil refilled + full check',
+            $followUp->refill_oil => 'Oil refilled',
+            default => 'Full check',
+        };
     }
 
     public function needsFollowUp(): bool
