@@ -178,7 +178,7 @@ class OilAuditDashboard
      * Finding audits per month, split by condition, plus distinct machines
      * with a finding in that month.
      *
-     * @return array{months: array<int, array{key: string, label: string, audits: int, total: int, machines: int, by_condition: array<string, int>}>, conditions: array<string, string>}
+     * @return array{months: array<int, array{key: string, label: string, audits: int, total: int, machines: int, by_condition: array<string, int>, closed_by_condition: array<string, int>}>, conditions: array<string, string>}
      */
     public function monthlyFindings(): array
     {
@@ -187,7 +187,13 @@ class OilAuditDashboard
         $rows = $this->audits()
             ->whereIn('oil_audits.condition', $conditions)
             ->toBase()
-            ->get(['oil_audits.machine_id', 'oil_audits.condition', 'oil_audits.audited_at']);
+            ->get([
+                'oil_audits.machine_id',
+                'oil_audits.condition',
+                'oil_audits.audited_at',
+                // Closed = a follow-up is recorded (same rule as followUpStatus()).
+                DB::raw('EXISTS (SELECT 1 FROM oil_audit_follow_ups f WHERE f.oil_audit_id = oil_audits.id) as closed'),
+            ]);
 
         $byMonth = $rows->groupBy(fn ($r) => Carbon::parse($r->audited_at)->format('Y-m'));
 
@@ -208,6 +214,8 @@ class OilAuditDashboard
                 'total' => $items->count(),
                 'machines' => $items->pluck('machine_id')->unique()->count(),
                 'by_condition' => collect($conditions)->mapWithKeys(fn ($c) => [$c => $items->where('condition', $c)->count()])->all(),
+                // Open per condition is by_condition minus this.
+                'closed_by_condition' => collect($conditions)->mapWithKeys(fn ($c) => [$c => $items->where('condition', $c)->filter(fn ($r) => (bool) $r->closed)->count()])->all(),
             ];
         })->values()->all();
 

@@ -4,6 +4,7 @@ use App\Models\Machine;
 use App\Models\MachineOilPriority;
 use App\Models\OilAudit;
 use App\Models\User;
+use Carbon\Carbon;
 
 function priorityMachine(array $overrides = []): Machine
 {
@@ -25,7 +26,7 @@ function priorityAudit(Machine $machine, string $condition = 'KRITIS', ?string $
         'condition' => $condition,
         'audited_by_name' => 'Tester',
         'audited_at' => $auditedAt ?? now()->subDay(),
-        'audit_date' => ($auditedAt ? \Carbon\Carbon::parse($auditedAt) : now()->subDay())->toDateString(),
+        'audit_date' => ($auditedAt ? Carbon::parse($auditedAt) : now()->subDay())->toDateString(),
     ]);
 }
 
@@ -135,4 +136,37 @@ test('saving a follow-up clears the active priorities of that machine only', fun
     expect($machine->activeOilPriorities()->count())->toBe(0)
         ->and(MachineOilPriority::where('machine_id', $machine->id)->pluck('cleared_reason')->unique()->all())->toBe([MachineOilPriority::CLEARED_FOLLOW_UP])
         ->and($other->activeOilPriorities()->count())->toBe(1);
+});
+
+test('action page lists every machine with an active priority, whatever its latest audit', function () {
+    $admin = User::factory()->admin()->create();
+    $oke = priorityMachine(['machine_number' => 'MC-PRIO-OKE']);
+    priorityAudit($oke, 'OKE');
+    $neverAudited = priorityMachine(['machine_number' => 'MC-PRIO-NEW']);
+    $cleared = priorityMachine(['machine_number' => 'MC-PRIO-DONE']);
+    $outOfScope = priorityMachine(['machine_number' => 'MC-PRIO-BUL', 'area' => 'BUL']);
+
+    MachineOilPriority::create(['machine_id' => $oke->id, 'type' => 'OIL_CHANGE', 'marked_by_name' => 'Koor A', 'marked_at' => now()->subDays(3)]);
+    MachineOilPriority::create(['machine_id' => $oke->id, 'type' => 'LEVEL_GLASS', 'marked_by_name' => 'Koor B', 'marked_at' => now()->subDay()]);
+    MachineOilPriority::create(['machine_id' => $neverAudited->id, 'type' => 'LEVEL_GLASS', 'marked_by_name' => 'Admin', 'marked_at' => now()->subDays(5)]);
+    MachineOilPriority::create(['machine_id' => $cleared->id, 'type' => 'OIL_CHANGE', 'marked_by_name' => 'Admin', 'marked_at' => now()->subDays(2), 'cleared_at' => now()]);
+    MachineOilPriority::create(['machine_id' => $outOfScope->id, 'type' => 'OIL_CHANGE', 'marked_by_name' => 'Admin', 'marked_at' => now()]);
+
+    $response = $this->actingAs($admin)->get(route('oil-audits.report'));
+
+    $response->assertOk();
+    // Oldest mark first.
+    expect($response->viewData('priorityMachines')->pluck('machine_number')->all())->toBe(['MC-PRIO-NEW', 'MC-PRIO-OKE']);
+    $response->assertSee('Priority machines')
+        ->assertSee('Marked '.now()->subDays(3)->format('d M Y').' by Koor A', false)
+        ->assertSee('Latest audit: Oke', false)
+        ->assertSee('Latest audit: none', false);
+});
+
+test('the priority machines list is hidden when no machine has an active priority', function () {
+    $admin = User::factory()->admin()->create();
+
+    $this->actingAs($admin)->get(route('oil-audits.report'))
+        ->assertOk()
+        ->assertDontSee('Priority machines');
 });

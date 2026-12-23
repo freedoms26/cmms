@@ -87,8 +87,48 @@
             <x-ui.alert tone="success">{{ session('success') }}</x-ui.alert>
         @endif
 
-        {{-- Priority is a machine-level flag. Everyone sees it so the auditor knows on scan;
-             only Admin / Koordinator get the buttons (enforced again in the controller). --}}
+        @if ($errors->any())
+            <x-ui.alert tone="danger">{{ $errors->first() }}</x-ui.alert>
+        @endif
+
+        {{-- Picking a condition saves and leaves the page, so an active priority is also named
+             above the picker: the auditor sees it before tapping. Details and buttons are below. --}}
+        @if ($priorities->isNotEmpty())
+            <x-ui.alert tone="danger">Priority on this machine: <span class="font-semibold">{{ $priorities->map->typeLabel()->implode(', ') }}</span>. <a href="#priority-heading" class="font-medium underline">See details</a></x-ui.alert>
+        @endif
+
+        <section class="card p-5 sm:p-6" aria-labelledby="condition-heading">
+            @if ($viewOnly)
+                <x-ui.alert tone="info" class="mb-4">View only. A Supervisor cannot save a check result.</x-ui.alert>
+            @endif
+            <div class="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+                <div>
+                    <h2 id="condition-heading" class="font-signage text-2xl font-semibold text-text">How does the oil look?</h2>
+                    <p class="mt-1 text-sm text-text-muted">Pick one condition to save the audit right away. Press number keys <span class="font-semibold text-text">1 to 7</span> to go faster.</p>
+                </div>
+                <span class="text-xs text-text-muted">Saved automatically with the current time</span>
+            </div>
+
+            <div @class(['mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7', 'pointer-events-none opacity-50 grayscale' => $viewOnly]) id="condition-buttons" @if ($viewOnly) aria-disabled="true" @endif>
+                @foreach ($conditions as $condition)
+                    <form method="POST" action="{{ route('oil-audits.store') }}" data-condition-form="{{ $condition['number'] }}" @class(['h-full', 'col-span-2 sm:col-span-1' => $loop->last])>
+                        @csrf
+                        <input type="hidden" name="machine_id" value="{{ $machine->id }}">
+                        <input type="hidden" name="condition" value="{{ $condition['key'] }}">
+                        <button type="submit" @disabled($viewOnly)
+                            aria-keyshortcuts="{{ $condition['number'] }}"
+                            class="flex h-full min-h-28 w-full flex-col items-start rounded-card border-2 p-4 text-left transition-colors focus:outline-none focus-visible:ring-4 {{ $condition['class'] }}">
+                            <span class="flex h-7 w-7 items-center justify-center rounded-full bg-white/90 text-xs font-bold text-current shadow-card dark:bg-white/10" aria-hidden="true">{{ $condition['number'] }}</span>
+                            <span class="mt-3 text-base font-bold">{{ $condition['label'] }}</span>
+                            <span class="mt-1 text-xs font-medium opacity-80">{{ $condition['detail'] }}</span>
+                        </button>
+                    </form>
+                @endforeach
+            </div>
+        </section>
+
+        {{-- Priority is a machine-level flag, managed below the condition picker so the main task comes first.
+             Only Admin / Koordinator get the buttons (enforced again in the controller). --}}
         @if ($canManagePriority || $priorities->isNotEmpty())
             <section @class(['rounded-card border p-5 sm:p-6', 'border-danger/40 bg-danger-light' => $priorities->isNotEmpty(), 'card' => $priorities->isEmpty()]) aria-labelledby="priority-heading">
                 <h2 id="priority-heading" class="text-sm font-semibold text-text">Priority</h2>
@@ -125,40 +165,6 @@
                 </ul>
             </section>
         @endif
-
-        @if ($errors->any())
-            <x-ui.alert tone="danger">{{ $errors->first() }}</x-ui.alert>
-        @endif
-
-        <section class="card p-5 sm:p-6" aria-labelledby="condition-heading">
-            @if ($viewOnly)
-                <x-ui.alert tone="info" class="mb-4">View only. A Supervisor cannot save a check result.</x-ui.alert>
-            @endif
-            <div class="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
-                <div>
-                    <h2 id="condition-heading" class="font-signage text-2xl font-semibold text-text">How does the oil look?</h2>
-                    <p class="mt-1 text-sm text-text-muted">Pick one condition to save the audit right away. Press number keys <span class="font-semibold text-text">1 to 7</span> to go faster.</p>
-                </div>
-                <span class="text-xs text-text-muted">Saved automatically with the current time</span>
-            </div>
-
-            <div @class(['mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7', 'pointer-events-none opacity-50 grayscale' => $viewOnly]) id="condition-buttons" @if ($viewOnly) aria-disabled="true" @endif>
-                @foreach ($conditions as $condition)
-                    <form method="POST" action="{{ route('oil-audits.store') }}" data-condition-form="{{ $condition['number'] }}" @class(['h-full', 'col-span-2 sm:col-span-1' => $loop->last])>
-                        @csrf
-                        <input type="hidden" name="machine_id" value="{{ $machine->id }}">
-                        <input type="hidden" name="condition" value="{{ $condition['key'] }}">
-                        <button type="submit" @disabled($viewOnly)
-                            aria-keyshortcuts="{{ $condition['number'] }}"
-                            class="flex h-full min-h-28 w-full flex-col items-start rounded-card border-2 p-4 text-left transition-colors focus:outline-none focus-visible:ring-4 {{ $condition['class'] }}">
-                            <span class="flex h-7 w-7 items-center justify-center rounded-full bg-white/90 text-xs font-bold text-current shadow-card dark:bg-white/10" aria-hidden="true">{{ $condition['number'] }}</span>
-                            <span class="mt-3 text-base font-bold">{{ $condition['label'] }}</span>
-                            <span class="mt-1 text-xs font-medium opacity-80">{{ $condition['detail'] }}</span>
-                        </button>
-                    </form>
-                @endforeach
-            </div>
-        </section>
     </div>
 
     @unless ($viewOnly)

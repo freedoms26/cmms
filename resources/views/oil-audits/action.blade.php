@@ -55,6 +55,42 @@
             </section>
         @endif
 
+        {{-- Machines an Admin or Koordinator marked as priority, whatever their latest audit says.
+             Same collapsed format as "Oil refill due" below. --}}
+        @if ($priorityMachines->isNotEmpty())
+            <section class="card px-4 py-1 sm:px-5" aria-labelledby="priority-heading" x-data="{ open: false }">
+                <h2 id="priority-heading">
+                    <button type="button" class="flex min-h-11 w-full items-center justify-between gap-3 text-left font-semibold text-text"
+                        @click="open = !open" x-bind:aria-expanded="open.toString()" aria-expanded="false" aria-controls="priority-list">
+                        <span>Priority machines <span class="font-normal text-text-muted">({{ $priorityMachines->count() }})</span></span>
+                        <svg class="size-4 shrink-0 text-text-muted transition-transform" :class="open ? '' : '-rotate-90'" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                            <path d="M5 7.5h10L10 13z" />
+                        </svg>
+                    </button>
+                </h2>
+                <div id="priority-list" class="pb-4" x-show="open" x-cloak>
+                <p class="mb-3 text-sm text-text-muted">Marked by an Admin or Koordinator. The priority clears once an action is recorded for the machine.</p>
+                <div class="grid grid-cols-1 gap-2 md:grid-cols-2">
+                    @foreach ($priorityMachines as $machine)
+                        @php($firstMark = $machine->activeOilPriorities->sortBy('marked_at')->first())
+                        <a href="{{ $historyUrl($machine) }}" class="flex min-w-0 items-center justify-between gap-3 rounded-control border border-border bg-surface px-3 py-3 transition-colors hover:border-border-strong">
+                            <div class="min-w-0">
+                                <p class="truncate font-semibold text-text">{{ $machine->machine_number }}</p>
+                                <p class="break-words text-xs text-text-muted">Latest audit: {{ $machine->latestOilAudit?->conditionLabel() ?? 'none' }}</p>
+                                <p class="truncate text-xs text-text-muted">Marked {{ $firstMark->marked_at->format('d M Y') }} by {{ $firstMark->marked_by_name ?: '-' }}</p>
+                            </div>
+                            <span class="flex shrink-0 flex-col items-end gap-1">
+                                @foreach ($machine->activeOilPriorities as $priority)
+                                    <x-ui.badge tone="danger">{{ $priority->typeLabel() }}</x-ui.badge>
+                                @endforeach
+                            </span>
+                        </a>
+                    @endforeach
+                </div>
+                </div>
+            </section>
+        @endif
+
         {{-- Machines due an oil refill: the same rule as the reminder on the audit entry page. --}}
         @if ($refillDue->isNotEmpty())
             {{-- Collapsed by default so a long list does not push the table down. --}}

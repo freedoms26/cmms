@@ -52,6 +52,17 @@
     @if ($findingTotal === 0)
         <p class="{{ $emptyBox }}">No audit with a finding condition in this period. Pick another year or machine type to compare.</p>
     @else
+        {{-- Follow-up status: all findings, only those still open (no action recorded), or only closed ones. Combines with the condition filter below. --}}
+        <div class="mb-2 flex flex-wrap items-center gap-2">
+            <span id="odStatusLabel" class="text-sm text-text-muted">Follow-up</span>
+            <div role="group" aria-labelledby="odStatusLabel" class="inline-flex rounded-control border border-border-strong p-0.5">
+                @foreach (['all' => 'All', 'open' => 'Open', 'closed' => 'Closed'] as $value => $text)
+                    <button type="button" data-status="{{ $value }}" aria-pressed="{{ $value === 'all' ? 'true' : 'false' }}"
+                        class="od-status inline-flex min-h-11 cursor-pointer items-center rounded-[calc(var(--radius-control)-2px)] px-4 text-sm text-text-muted transition-colors hover:bg-surface-muted hover:text-text aria-pressed:bg-primary aria-pressed:font-semibold aria-pressed:text-white aria-pressed:hover:bg-primary-hover lg:min-h-9">{{ $text }}</button>
+                @endforeach
+            </div>
+        </div>
+
         {{-- Legend doubles as the condition filter: pick one to show only that condition, Ctrl/Cmd-click to add or remove more, pick the only one again (or Show all) to bring the rest back. --}}
         <div class="mb-3 flex flex-wrap items-center gap-x-1 gap-y-1">
             <div role="group" aria-label="Show one condition" class="flex flex-wrap gap-1">
@@ -330,8 +341,14 @@
                 const codes = Object.keys(conditions);
                 // Empty set = every condition shown.
                 let selected = new Set();
+                // 'all' | 'open' | 'closed': closed = a follow-up is recorded, open = the rest.
+                let followStatus = 'all';
+                const statusText = { all: '', open: 'open ', closed: 'closed ' };
                 const isShown = (code) => selected.size === 0 || selected.has(code);
-                const shownTotals = () => months.map((m) => codes.reduce((sum, c) => sum + (isShown(c) ? m.by_condition[c] : 0), 0));
+                const valueOf = (m, code) => followStatus === 'closed' ? m.closed_by_condition[code]
+                    : followStatus === 'open' ? m.by_condition[code] - m.closed_by_condition[code]
+                    : m.by_condition[code];
+                const shownTotals = () => months.map((m) => codes.reduce((sum, c) => sum + (isShown(c) ? valueOf(m, c) : 0), 0));
 
                 const chart = new Chart(monthlyEl, {
                     type: 'bar',
@@ -374,7 +391,7 @@
                                     label: (ctx) => ctx.dataset.type === 'line' ? 'Trend: ' + ctx.raw : ctx.dataset.label + ': ' + ctx.raw,
                                     footer: (items) => {
                                         const i = items[0].dataIndex;
-                                        return 'Total ' + shownTotals()[i] + (selected.size === 0 ? ' · ' + months[i].machines + ' machines' : '');
+                                        return 'Total ' + shownTotals()[i] + (selected.size === 0 && followStatus === 'all' ? ' · ' + months[i].machines + ' machines' : '');
                                     },
                                 },
                             },
@@ -387,11 +404,16 @@
                 const status = document.getElementById('odMonthlyStatus');
                 const count = document.getElementById('odMonthlyCount');
                 const trendNote = document.getElementById('odTrendNote');
+                const statusButtons = document.querySelectorAll('.od-status');
 
                 const applyFilter = (next) => {
                     selected = next;
                     // setDatasetVisibility (not dataset.hidden) so hidden conditions also leave the stack and bars start at 0.
-                    chart.data.datasets.forEach((ds, i) => { if (ds.code) chart.setDatasetVisibility(i, isShown(ds.code)); });
+                    chart.data.datasets.forEach((ds, i) => {
+                        if (!ds.code) return;
+                        ds.data = months.map((m) => valueOf(m, ds.code));
+                        chart.setDatasetVisibility(i, isShown(ds.code));
+                    });
                     const trend = linearTrend(shownTotals());
                     chart.data.datasets[codes.length].data = trend;
                     chart.update();
@@ -405,11 +427,13 @@
                     showAll.hidden = selected.size === 0;
 
                     const total = shownTotals().reduce((a, b) => a + b, 0);
-                    count.textContent = total + (total === 1 ? ' finding' : ' findings');
+                    count.textContent = total + ' ' + statusText[followStatus] + (total === 1 ? 'finding' : 'findings');
+                    statusButtons.forEach((b) => b.setAttribute('aria-pressed', b.dataset.status === followStatus ? 'true' : 'false'));
                     const names = codes.filter((c) => selected.has(c)).map((c) => conditions[c]).join(', ');
-                    status.textContent = selected.size === 0
+                    const scope = followStatus === 'all' ? '' : (followStatus === 'open' ? ' Only findings still open (no action yet).' : ' Only findings with an action recorded.');
+                    status.textContent = (selected.size === 0
                         ? 'Showing all conditions. Select one to see it on its own; hold Ctrl (⌘ on Mac) to select more than one.'
-                        : 'Showing ' + names + '. Hold Ctrl (⌘ on Mac) to add or remove a condition, or Show all.';
+                        : 'Showing ' + names + '. Hold Ctrl (⌘ on Mac) to add or remove a condition, or Show all.') + scope;
                     trendNote.textContent = trend.some((v) => v !== null)
                         ? 'Trend: straight line fitted to the shown total, from the first month with audits. The current month only counts audits so far.'
                         : 'Trend needs at least 3 months of audits.';
@@ -436,6 +460,10 @@
                         }
                     });
                 });
+                statusButtons.forEach((b) => b.addEventListener('click', () => {
+                    followStatus = b.dataset.status;
+                    applyFilter(selected);
+                }));
                 showAll.addEventListener('click', () => { applyFilter(new Set()); buttons[0].focus(); });
                 applyFilter(new Set());
             }

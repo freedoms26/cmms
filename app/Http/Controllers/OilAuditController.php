@@ -362,6 +362,18 @@ class OilAuditController extends Controller
             ->where('area', self::AUDIT_AREA)
             ->whereIn('machine_type', self::auditMachineTypes()));
 
+        // Every machine with an active priority, whatever its latest audit
+        // says: the Open follow-ups card only shows a priority when the
+        // machine also has a pending level finding. Oldest mark first.
+        $priorityMachines = Machine::query()
+            ->where('area', self::AUDIT_AREA)
+            ->whereIn('machine_type', self::auditMachineTypes())
+            ->whereHas('activeOilPriorities')
+            ->with(['activeOilPriorities', 'latestOilAudit'])
+            ->get()
+            ->sortBy(fn (Machine $machine) => $machine->activeOilPriorities->min('marked_at'))
+            ->values();
+
         // Daily Start prompt — PIC-only, mirrors the Oil Audit scan menu:
         // reflects whether Oil Audit Action is CURRENT right now, not just
         // "started at some point today" (see scan() above). Purely
@@ -376,6 +388,7 @@ class OilAuditController extends Controller
             'summary',
             'pendingAudits',
             'refillDue',
+            'priorityMachines',
             'promptStart'
         ));
     }

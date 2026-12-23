@@ -301,3 +301,18 @@ test('the machines tab filters on the latest audit week and the analysis follows
     expect($response->viewData('machines')->pluck('machine_number')->all())->toBe(['MC-IN-WEEK'])
         ->and($response->viewData('findingFrequency')->pluck('finding')->all())->toBe(['Kapstan 1']);
 });
+
+test('monthly findings split each condition into closed (follow-up recorded) and open', function () {
+    $machine = dashMachine();
+    $closed = dashAudit($machine, 'KRITIS', '2026-08-03 08:00:00');
+    dashFollowUp($closed, '2026-08-04 08:00:00');
+    dashAudit($machine, 'KRITIS', '2026-08-10 08:00:00');
+    dashAudit($machine, 'GLASS_BUREM', '2026-08-17 08:00:00');
+
+    $august = collect(dashboardData($this)['monthly']['months'])->firstWhere('key', '2026-08');
+
+    expect($august['by_condition']['KRITIS'])->toBe(2)
+        ->and($august['closed_by_condition']['KRITIS'])->toBe(1)
+        ->and($august['by_condition']['GLASS_BUREM'])->toBe(1)
+        ->and($august['closed_by_condition']['GLASS_BUREM'])->toBe(0);
+});
