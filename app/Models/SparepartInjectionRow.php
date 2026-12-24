@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Auditable;
 use Illuminate\Database\Eloquent\Model;
 
 class SparepartInjectionRow extends Model
 {
+    use Auditable;
+
     public const PROCESSED = 'PROCESSED';
 
     public const SKIPPED = 'SKIPPED';

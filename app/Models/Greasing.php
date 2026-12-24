@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Auditable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -10,6 +11,8 @@ use Illuminate\Support\Carbon;
 
 class Greasing extends Model
 {
+    use Auditable;
+
     public const STATUSES = [
         'OPEN',
         'FINISH',
@@ -29,6 +32,8 @@ class Greasing extends Model
         'group_id',
         'order_number',
         'cycle',
+        'year',
+        'week',
         'plan_date',
         'due_date',
         'pic',
@@ -45,6 +50,8 @@ class Greasing extends Model
             'due_date' => 'date',
             'action_date' => 'date',
             'start_time' => 'datetime',
+            'year' => 'integer',
+            'week' => 'integer',
         ];
     }
 
@@ -134,6 +141,69 @@ class Greasing extends Model
     public function findings(): HasMany
     {
         return $this->hasMany(GreasingFinding::class);
+    }
+
+    /** Part checklist of a weekly job. Older per-date schedules have none. */
+    public function items(): HasMany
+    {
+        return $this->hasMany(GreasingItem::class);
+    }
+
+    /** Weekly jobs of the Greasing module (one group, one ISO week). */
+    public function scopeWeekly(Builder $query): Builder
+    {
+        return $query->whereNotNull('week');
+    }
+
+    /** Per-date schedules listed under "Greasing Old". */
+    public function scopeLegacy(Builder $query): Builder
+    {
+        return $query->whereNull('week');
+    }
+
+    public function isWeekly(): bool
+    {
+        return $this->week !== null;
+    }
+
+    /**
+     * Status of a weekly job follows its checklist: OPEN until every item is
+     * done, then the latest item action date decides FINISH ON TIME / FINISH
+     * through resolveStatus(). A job without items keeps its status.
+     */
+    public function syncStatusFromItems(): void
+    {
+        $items = $this->items()->get(['is_done', 'action_date']);
+
+        if ($items->isEmpty()) {
+            return;
+        }
+
+        $allDone = $items->every(fn (GreasingItem $item) => $item->is_done && $item->action_date);
+        $actionDate = $allDone ? $items->max('action_date') : null;
+
+        $this->update([
+            'action_date' => $actionDate,
+            'status' => self::resolveStatus($actionDate, $this->due_date),
+        ]);
+    }
+
+    /**
+     * Plan and due date of an ISO week: Monday to Sunday.
+     *
+     * @return array{0: Carbon, 1: Carbon}
+     */
+    public static function weekBounds(int $year, int $week): array
+    {
+        $monday = Carbon::now()->setISODate($year, $week)->startOfDay();
+
+        return [$monday, $monday->copy()->addDays(6)];
+    }
+
+    /** 52 or 53: the number of ISO weeks in $year. */
+    public static function weeksInYear(int $year): int
+    {
+        return (int) Carbon::create($year, 12, 28)->isoWeek();
     }
 
     /**

@@ -10,7 +10,7 @@
 
 @section('content')
     <div class="space-y-5">
-        <x-ui.page-header title="Greasing Schedule" description="Greasing per machine group: start it, execute it, or assign a PIC.">
+        <x-ui.page-header title="Greasing Old" description="Per-date greasing schedules from before the weekly plan. New greasing work is on the Greasing menu.">
             <x-slot:actions>
                 <x-ui.button variant="outline" href="{{ route('reports.greasing') }}">View Report</x-ui.button>
                 @if ($canManage)

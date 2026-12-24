@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\AuditRequest;
 use App\Http\Middleware\EnsureMlApiToken;
 use App\Http\Middleware\EnsureUserHasArea;
 use App\Http\Middleware\RoleMiddleware;
@@ -33,6 +34,11 @@ return Application::configure(basePath: dirname(__DIR__))
             'esp32.auth' => VerifyEsp32ApiKey::class,
         ]);
 
+        // Audit trail for write requests, imports, exports and backups
+        // (app/Http/Middleware/AuditRequest.php). Model changes themselves
+        // are recorded by the Auditable trait.
+        $middleware->web(append: [AuditRequest::class]);
+
         // Authorize by role before route-model binding resolves, so a
         // forbidden role (e.g. view-only SUPERVISOR) gets 403 on a write
         // URL regardless of whether the target record exists.
@@ -60,6 +66,10 @@ return Application::configure(basePath: dirname(__DIR__))
             ->timezone(config('app.timezone'))
             ->withoutOverlapping(120)
             ->when(fn () => (bool) config('backup.schedule_enabled'));
+
+        // Audit Log retention: entries older than
+        // activitylog.delete_records_older_than_days (365) are removed.
+        $schedule->command('activitylog:clean --force')->dailyAt('01:30');
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

@@ -28,6 +28,8 @@ class RoleMiddleware
         'oil-audits.scan',
         'oil-audits.entry',
         'oil-audits.report',
+        // Greasing Full Schedule: the read-only grid of every group.
+        'greasing-schedules.full',
         'oil-audits.history',
         // Oil Level Monitoring JSON feeds (index/show are already open via suffix).
         'oil-level-monitoring.overview-data',

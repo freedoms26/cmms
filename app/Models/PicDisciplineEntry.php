@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Auditable;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -9,6 +10,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class PicDisciplineEntry extends Model
 {
+    use Auditable;
+
     public const STATUS_PENDING = 'PENDING';
 
     public const STATUS_ACHIEVED = 'ACHIEVED';

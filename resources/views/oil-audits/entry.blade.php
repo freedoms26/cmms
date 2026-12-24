@@ -7,7 +7,7 @@
     $viewOnly = auth()->user()->isSupervisor();
     $last = $machine->latestOilAudit;
     $priorities = $machine->activeOilPriorities;
-    $canManagePriority = auth()->user()->isAdmin() || auth()->user()->isKoordinator();
+    $canManagePriority = auth()->user()->isAdmin() || auth()->user()->isKoordinator() || auth()->user()->isPic();
 
     // Condition scale, mildest to worst. Colours carry the severity (they are status, not
     // decoration) and match the "last check" card so a result reads at a glance. Five raw hue

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Auditable;
 use App\Support\AreaAuthorizationScope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -13,6 +14,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class PmPendingItem extends Model
 {
+    use Auditable;
+
     public const STATUS_OPEN = 'OPEN';
 
     public const STATUS_PR_SUBMITTED = 'PR_SUBMITTED';

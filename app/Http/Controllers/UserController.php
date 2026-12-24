@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\Area;
+use App\Models\AuditLog;
 use App\Models\User;
+use App\Support\Audit\AuditLogger;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
@@ -41,6 +43,10 @@ class UserController extends Controller
         ]);
 
         $user->areas()->sync($validated['area_ids']);
+
+        if ($validated['area_ids'] !== []) {
+            $this->logAreaChange($user, null, [], array_map('intval', $validated['area_ids']));
+        }
 
         return redirect()
             ->route('users.index')
@@ -101,8 +107,16 @@ class UserController extends Controller
             $data['avatar_path'] = null;
         }
 
+        $before = [
+            'role' => $user->role,
+            'area_id' => $user->area_id === null ? null : (int) $user->area_id,
+            'area_ids' => $user->areas()->pluck('areas.id')->map(fn ($id) => (int) $id)->sort()->values()->all(),
+        ];
+
         $user->update($data);
         $user->areas()->sync($validated['area_ids']);
+
+        $this->logUserManagement($user, $before, ! empty($validated['password']));
 
         $message = ! empty($validated['password'])
             ? 'User updated successfully. Password has been changed.'
@@ -125,11 +139,55 @@ class UserController extends Controller
             Storage::disk('public')->delete($user->avatar_path);
         }
 
+        AuditLogger::log(AuditLog::LOG_USER_MANAGEMENT, 'user_deleted', 'User deleted', [
+            'name' => $user->name,
+            'email' => $user->email,
+            'role' => $user->role,
+        ], subject: $user);
+
         $user->delete();
 
         return redirect()
             ->route('users.index')
             ->with('success', 'User deleted successfully.');
+    }
+
+    /**
+     * Named user-management events on top of the generic "User updated"
+     * entry, so role and access changes are easy to filter. Area access
+     * lives in a pivot table, which the model-level trail cannot see.
+     */
+    private function logUserManagement(User $user, array $before, bool $passwordChanged): void
+    {
+        if ($before['role'] !== $user->role) {
+            AuditLogger::log(AuditLog::LOG_USER_MANAGEMENT, 'role_changed', 'Role changed', [
+                'old' => ['role' => $before['role']],
+                'attributes' => ['role' => $user->role],
+            ], subject: $user);
+        }
+
+        $areaIds = $user->areas()->pluck('areas.id')->map(fn ($id) => (int) $id)->sort()->values()->all();
+
+        $areaId = $user->area_id === null ? null : (int) $user->area_id;
+
+        if ($before['area_id'] !== $areaId || $before['area_ids'] !== $areaIds) {
+            $this->logAreaChange($user, $before['area_id'], $before['area_ids'], $areaIds);
+        }
+
+        if ($passwordChanged) {
+            AuditLogger::log(AuditLog::LOG_USER_MANAGEMENT, 'password_reset_by_admin', 'Password set by admin', subject: $user);
+        }
+    }
+
+    private function logAreaChange(User $user, ?int $oldAreaId, array $oldAreaIds, array $newAreaIds): void
+    {
+        $names = Area::query()->pluck('name', 'id');
+        $label = fn (array $ids) => collect($ids)->map(fn ($id) => $names[$id] ?? '#'.$id)->sort()->values()->implode(', ') ?: null;
+
+        AuditLogger::log(AuditLog::LOG_USER_MANAGEMENT, 'area_changed', 'Area access changed', [
+            'old' => ['area' => $oldAreaId ? ($names[$oldAreaId] ?? '#'.$oldAreaId) : null, 'areas' => $label($oldAreaIds)],
+            'attributes' => ['area' => $user->area_id ? ($names[$user->area_id] ?? '#'.$user->area_id) : null, 'areas' => $label($newAreaIds)],
+        ], subject: $user);
     }
 
     /**

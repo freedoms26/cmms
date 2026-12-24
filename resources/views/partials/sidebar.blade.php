@@ -76,6 +76,7 @@
         $pmPendingActive = request()->routeIs('pm-pending.*');
         $emailNotificationActive = request()->routeIs('email-notifications.*');
         $backupActive = request()->routeIs('backup.*');
+        $auditLogActive = request()->routeIs('audit-logs.*');
         $importTemplateActive = request()->routeIs('import-templates');
         $measurementActive = request()->routeIs('machine-measurements.*');
         $checklistActive = request()->routeIs('machine-checklists.*');
@@ -86,7 +87,9 @@
         $oilLevelMonitoringActive = request()->routeIs('oil-level-monitoring.*');
         $predictiveMasterActive = request()->routeIs('predictive.master.*');
         $predictiveActive = request()->routeIs('predictive.*') && ! $predictiveMasterActive;
-        $greasingActive = request()->routeIs('greasings.*');
+        $greasingActive = request()->routeIs('greasing-schedules.*', 'greasing-findings.*');
+        $greasingOldActive = request()->routeIs('greasings.*');
+        $greasingPointActive = request()->routeIs('greasing-points.*');
         $smallPmActive = request()->routeIs('small-pm.*');
         $profileActive = request()->routeIs('profile.*');
 
@@ -112,8 +115,8 @@
         $machineHistoryActive = request()->routeIs('machine-history.*') && ! $cameFromReportPm && ! $cameFromReportMachine;
         @endphp
         <nav class="flex-1 overflow-y-auto overscroll-contain px-3 pb-4 text-sm" x-data="{
-            openGroup: '{{ $dashboardActive || $todayActivityActive || $pmScheduleActive || $weeklyPlanActive || $pmPendingActive || $oilAuditActive || $oilAuditActionActive || $oilLevelMonitoringActive || $predictiveActive || $greasingActive || $smallPmActive ? 'main' :
-                        ($machineActive || $machineQrActive || $groupActive || $smallPmRowActive || $sparepartActive || $measurementActive || $checklistActive || $problemCategoryActive || $problemFindingsActive || $predictiveMasterActive ? 'master' :
+            openGroup: '{{ $dashboardActive || $todayActivityActive || $pmScheduleActive || $weeklyPlanActive || $pmPendingActive || $oilAuditActive || $oilAuditActionActive || $oilLevelMonitoringActive || $predictiveActive || $greasingActive || $greasingOldActive || $smallPmActive ? 'main' :
+                        ($machineActive || $machineQrActive || $groupActive || $smallPmRowActive || $sparepartActive || $measurementActive || $checklistActive || $problemCategoryActive || $problemFindingsActive || $predictiveMasterActive || $greasingPointActive ? 'master' :
                         ($machineHistoryActive || $reportActive ? 'report' : 'system')) }}',
             openSubmenu: '{{ $reportActive ? 'reports' : '' }}'
         }">
@@ -237,7 +240,7 @@
             $isAdmin || $isKoordinator || $isPic || $isSupervisor,
             ],
             [
-            'route' => route('greasings.index'),
+            'route' => route('greasing-schedules.index'),
             'label' => 'Greasing',
             'active' => $greasingActive,
             // syringe (grease application)
@@ -248,6 +251,18 @@
             <path d="m9 11 4 4" />
             <path d="m5 19-3 3" />
             <path d="m14 4 6 6" />',
+            'visible' =>
+            $isAdmin || $isKoordinator || $isPic || $isSupervisor,
+            ],
+            [
+            'route' => route('greasings.index'),
+            'label' => 'Greasing Old',
+            'active' => $greasingOldActive,
+            // archive: the per-date schedules from before the weekly plan
+            'icon' => '
+            <rect width="20" height="5" x="2" y="3" rx="1" />
+            <path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8" />
+            <path d="M10 12h4" />',
             'visible' =>
             $isAdmin || $isKoordinator || $isPic || $isSupervisor,
             ],
@@ -421,6 +436,20 @@
             $isAdmin || $isKoordinator || $isSupervisor,
             ],
             [
+            'route' => route('greasing-points.index'),
+            'label' => 'Greasing Points',
+            'active' => $greasingPointActive,
+            // list-checks: the parts each group greases
+            'icon' => '
+            <path d="m3 17 2 2 4-4" />
+            <path d="m3 7 2 2 4-4" />
+            <path d="M13 6h8" />
+            <path d="M13 12h8" />
+            <path d="M13 18h8" />',
+            'visible' =>
+            $isAdmin || $isKoordinator || $isSupervisor,
+            ],
+            [
             'route' => route('small-pm-rows.index'),
             'label' => 'Small PM Rows',
             'active' => $smallPmRowActive,
@@ -589,6 +618,18 @@
             <ellipse cx="12" cy="5" rx="9" ry="3" />
             <path d="M3 5V19A9 3 0 0 0 21 19V5" />
             <path d="M3 12A9 3 0 0 0 21 12" />',
+            'visible' =>
+            $isAdmin,
+            ],
+            [
+            'route' => route('audit-logs.index'),
+            'label' => 'Audit Log',
+            'active' => $auditLogActive,
+            // history
+            'icon' => '
+            <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+            <path d="M3 3v5h5" />
+            <path d="M12 7v5l4 2" />',
             'visible' =>
             $isAdmin,
             ],

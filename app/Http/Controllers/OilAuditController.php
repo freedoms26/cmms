@@ -720,9 +720,9 @@ class OilAuditController extends Controller
     private function authorizePriority(Request $request, Machine $machine): void
     {
         abort_unless(
-            $request->user()->isAdmin() || $request->user()->isKoordinator(),
+            $request->user()->isAdmin() || $request->user()->isKoordinator() || $request->user()->isPic(),
             403,
-            'Only an Admin or a WWD Koordinator can change a machine priority.'
+            'Only an Admin, Koordinator, or PIC can change a machine priority.'
         );
         abort_unless(
             $machine->area === self::AUDIT_AREA && in_array($machine->machine_type, self::auditMachineTypes(), true),

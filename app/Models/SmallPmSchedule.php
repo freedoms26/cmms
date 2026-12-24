@@ -2,9 +2,12 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Auditable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
 /**
  * One Small PM job on one row, scheduled the Greasing way: plan_date,
@@ -14,6 +17,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class SmallPmSchedule extends Model
 {
+    use Auditable;
+
     public const STATUSES = ['OPEN', 'FINISH', 'FINISH ON TIME'];
 
     public const DONE_STATUSES = ['FINISH', 'FINISH ON TIME'];
@@ -57,7 +62,7 @@ class SmallPmSchedule extends Model
     }
 
     /** Dead blower filters (Ganti Filter Panel only). */
-    public function findings(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function findings(): HasMany
     {
         return $this->hasMany(SmallPmFinding::class);
     }
@@ -136,7 +141,7 @@ class SmallPmSchedule extends Model
         return Greasing::resolveStatus($actionDate, $dueDate);
     }
 
-    public static function calculateDueDate($planDate): \Illuminate\Support\Carbon
+    public static function calculateDueDate($planDate): Carbon
     {
         return Greasing::calculateDueDate($planDate);
     }

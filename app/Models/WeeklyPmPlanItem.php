@@ -2,11 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Auditable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class WeeklyPmPlanItem extends Model
 {
+    use Auditable;
+
     protected $fillable = [
         'weekly_pm_plan_id',
         'pm_schedule_id',

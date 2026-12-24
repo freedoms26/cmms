@@ -176,7 +176,7 @@
                                 <tr>
                                     <td class="whitespace-nowrap">{{ $greasing->action_date ? $greasing->action_date->format('d M Y') : '-' }}</td>
                                     <td class="font-semibold text-text">{{ $greasing->group->name ?? '-' }}</td>
-                                    <td class="whitespace-nowrap">{{ $greasing->order_number ?? '-' }}</td>
+                                    <td class="whitespace-nowrap">{{ $greasing->order_number ?? ($greasing->week ? sprintf('W%02d · %d', $greasing->week, $greasing->year) : '-') }}</td>
                                     <td>{{ $greasing->pic ?? '-' }}</td>
                                     <td>@include('greasings.partials.status-badge', ['status' => $greasing->status])</td>
                                     <td><x-ui.badge :tone="$greasing->findings_count > 0 ? 'warning' : 'neutral'">{{ $findingLabel($greasing->findings_count) }}</x-ui.badge></td>
@@ -193,7 +193,7 @@
                             <div class="flex items-start justify-between gap-3">
                                 <div class="min-w-0">
                                     <h3 class="break-words font-semibold text-text">{{ $greasing->group->name ?? '-' }}</h3>
-                                    <p class="text-sm text-text-muted">{{ $greasing->order_number ?? '-' }}</p>
+                                    <p class="text-sm text-text-muted">{{ $greasing->order_number ?? ($greasing->week ? sprintf('W%02d · %d', $greasing->week, $greasing->year) : '-') }}</p>
                                 </div>
                                 @include('greasings.partials.status-badge', ['status' => $greasing->status])
                             </div>

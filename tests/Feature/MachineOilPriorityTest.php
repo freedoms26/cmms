@@ -30,10 +30,12 @@ function priorityAudit(Machine $machine, string $condition = 'KRITIS', ?string $
     ]);
 }
 
-test('admin and koordinator can mark and remove a priority', function (string $role) {
-    $user = $role === User::ROLE_KOORDINATOR
-        ? User::factory()->koordinator()->forArea('WWD')->create()
-        : User::factory()->admin()->create();
+test('admin, koordinator, and PIC can mark and remove a priority', function (string $role) {
+    $user = match ($role) {
+        User::ROLE_KOORDINATOR => User::factory()->koordinator()->forArea('WWD')->create(),
+        User::ROLE_PIC => User::factory()->pic()->forArea('WWD')->create(),
+        default => User::factory()->admin()->create(),
+    };
     $machine = priorityMachine();
 
     $this->actingAs($user)
@@ -51,15 +53,15 @@ test('admin and koordinator can mark and remove a priority', function (string $r
     expect($priority->fresh())
         ->cleared_at->not->toBeNull()
         ->cleared_reason->toBe(MachineOilPriority::CLEARED_MANUAL);
-})->with([User::ROLE_ADMIN, User::ROLE_KOORDINATOR]);
+})->with([User::ROLE_ADMIN, User::ROLE_KOORDINATOR, User::ROLE_PIC]);
 
-test('PIC and supervisor cannot mark or remove a priority', function () {
+test('supervisor and guest cannot mark or remove a priority', function () {
     $machine = priorityMachine();
     $priority = MachineOilPriority::create([
         'machine_id' => $machine->id, 'type' => 'LEVEL_GLASS', 'marked_by_name' => 'Admin', 'marked_at' => now(),
     ]);
 
-    foreach ([User::factory()->pic()->forArea('WWD')->create(), User::factory()->supervisor()->create()] as $user) {
+    foreach ([User::factory()->supervisor()->create(), User::factory()->guest()->create()] as $user) {
         $this->actingAs($user)->post(route('oil-audits.priority.mark', $machine), ['type' => 'OIL_CHANGE'])->assertForbidden();
         $this->actingAs($user)->delete(route('oil-audits.priority.clear', $priority))->assertForbidden();
     }
@@ -93,13 +95,13 @@ test('a machine outside oil audit scope returns 404', function () {
         ->assertNotFound();
 });
 
-test('entry page shows the priority to a PIC without the buttons', function () {
+test('entry page shows the priority to a supervisor without the buttons', function () {
     $machine = priorityMachine();
     MachineOilPriority::create([
         'machine_id' => $machine->id, 'type' => 'OIL_CHANGE', 'marked_by_name' => 'Koor WWD', 'marked_at' => now(),
     ]);
 
-    $this->actingAs(User::factory()->pic()->forArea('WWD')->create())
+    $this->actingAs(User::factory()->supervisor()->forArea('WWD')->create())
         ->get(route('oil-audits.entry', $machine->machine_number))
         ->assertOk()
         ->assertSee('Ganti Oli')
@@ -108,15 +110,18 @@ test('entry page shows the priority to a PIC without the buttons', function () {
         ->assertDontSee('Mark as priority');
 });
 
-test('entry page gives a koordinator the buttons', function () {
+test('entry page gives a koordinator and a PIC the buttons', function (string $role) {
     $machine = priorityMachine();
+    $user = $role === User::ROLE_PIC
+        ? User::factory()->pic()->forArea('WWD')->create()
+        : User::factory()->koordinator()->forArea('WWD')->create();
 
-    $this->actingAs(User::factory()->koordinator()->forArea('WWD')->create())
+    $this->actingAs($user)
         ->get(route('oil-audits.entry', $machine->machine_number))
         ->assertOk()
         ->assertSee('Mark as priority')
         ->assertSee('Ganti Level Glass');
-});
+})->with([User::ROLE_KOORDINATOR, User::ROLE_PIC]);
 
 test('saving a follow-up clears the active priorities of that machine only', function () {
     $admin = User::factory()->admin()->create();

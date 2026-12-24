@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Auditable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -9,6 +10,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class SparepartInjectionImport extends Model
 {
+    use Auditable;
+
     protected $fillable = [
         'user_id', 'area', 'filename', 'total_rows', 'processed_rows', 'usage_added', 'skipped_rows', 'failed_rows',
     ];

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Auditable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -14,6 +15,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class PicAvailability extends Model
 {
+    use Auditable;
+
     /** Predefined reasons; "Other" requires a free-text note. */
     public const REASONS = ['Cuti', 'Sakit', 'Training', 'Meeting', 'Tugas Lain', 'Off', 'Tidak Masuk', 'Other'];
 

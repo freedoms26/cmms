@@ -2,11 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Auditable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class JobType extends Model
 {
+    use Auditable;
+
     public const KEY_PM = 'pm';
 
     public const KEY_OIL_AUDIT = 'oil_audit';

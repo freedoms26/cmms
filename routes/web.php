@@ -10,6 +10,9 @@ use App\Http\Controllers\GearboxPmRemarkController;
 use App\Http\Controllers\GearboxRecordController;
 use App\Http\Controllers\GearboxReportController;
 use App\Http\Controllers\GreasingController;
+use App\Http\Controllers\GreasingFindingController;
+use App\Http\Controllers\GreasingPointController;
+use App\Http\Controllers\GreasingScheduleController;
 use App\Http\Controllers\GreasingReportController;
 use App\Http\Controllers\GroupController;
 use App\Http\Controllers\ImportTemplateController;
@@ -157,6 +160,12 @@ Route::middleware([
     Route::post('/backup/source', [BackupController::class, 'storeSource'])->name('backup.source.store');
     Route::get('/backup/{backupRun}/download', [BackupController::class, 'download'])->name('backup.download');
 
+    // Audit Log (ADMIN only). Read-only: no route edits or deletes an entry;
+    // the retention job in bootstrap/app.php is the only thing that removes them.
+    Route::get('/audit-logs', [\App\Http\Controllers\AuditLogController::class, 'index'])->name('audit-logs.index');
+    Route::get('/audit-logs/export', [\App\Http\Controllers\AuditLogController::class, 'export'])->name('audit-logs.export');
+    Route::get('/audit-logs/{auditLog}', [\App\Http\Controllers\AuditLogController::class, 'show'])->name('audit-logs.show')->whereNumber('auditLog');
+
     // Maintenance Intelligence Center (ADMIN only). Static overview of the AI
     // agent + Virtual Maintenance Environment workstreams. Deliberately not in
     // the sidebar; reachable only from the landing page navbar for ADMIN.
@@ -302,6 +311,12 @@ Route::middleware([
     Route::post('/greasings/import', [GreasingController::class, 'import'])->name('greasings.import');
     Route::post('/greasings/{greasing}/assign-pic', [GreasingController::class, 'assignPic'])->name('greasings.assign-pic');
 
+    Route::post('/greasing-points/import', [GreasingPointController::class, 'import'])->name('greasing-points.import');
+    Route::post('/greasing-points/generate', [GreasingPointController::class, 'generate'])->name('greasing-points.generate');
+    Route::resource('greasing-points', GreasingPointController::class)->except(['show']);
+    Route::post('/greasing-schedules/toggle-week', [GreasingScheduleController::class, 'toggleWeek'])->name('greasing-schedules.toggle-week');
+    Route::post('/greasing-schedules/group-pic', [GreasingScheduleController::class, 'setGroupPic'])->name('greasing-schedules.group-pic');
+
     // Sparepart Planning (Mandatory Sparepart + Estimasi Kebutuhan). The
     // group is ADMIN/KOORDINATOR/SUPERVISOR (PIC excluded); SUPERVISOR is
     // read-only via RoleMiddleware and the controller re-checks every write.
@@ -385,6 +400,12 @@ Route::middleware([
     Route::post('/greasings/{greasing}/findings', [GreasingController::class, 'storeFinding'])->name('greasings.findings.store');
     Route::patch('/greasings/{greasing}/findings/{finding}', [GreasingController::class, 'updateFinding'])->name('greasings.findings.update');
     Route::delete('/greasings/{greasing}/findings/{finding}', [GreasingController::class, 'destroyFinding'])->name('greasings.findings.destroy');
+
+    Route::get('/greasing-schedules', [GreasingScheduleController::class, 'index'])->name('greasing-schedules.index');
+    Route::get('/greasing-schedules/full', [GreasingScheduleController::class, 'full'])->name('greasing-schedules.full');
+    Route::get('/greasing-schedules/{greasing}/execute', [GreasingScheduleController::class, 'execute'])->name('greasing-schedules.execute');
+    Route::post('/greasing-schedules/{greasing}/execute', [GreasingScheduleController::class, 'saveChecklist'])->name('greasing-schedules.execute.store');
+    Route::get('/greasing-findings', [GreasingFindingController::class, 'index'])->name('greasing-findings.index');
 
     Route::get('/oil-level-monitoring', [OilLevelMonitoringController::class, 'index'])->name('oil-level-monitoring.index');
     Route::get('/oil-level-monitoring/overview-data', [OilLevelMonitoringController::class, 'overviewData'])->name('oil-level-monitoring.overview-data');

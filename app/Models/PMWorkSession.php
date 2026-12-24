@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Auditable;
 use Illuminate\Database\Eloquent\Model;
 
 class PMWorkSession extends Model
 {
+    use Auditable;
+
     protected $table = 'pm_work_sessions';
 
     protected $fillable = [

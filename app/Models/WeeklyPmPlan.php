@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Auditable;
 use App\Services\WeeklyPlan\MachineFamily;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
@@ -14,6 +15,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class WeeklyPmPlan extends Model
 {
+    use Auditable;
+
     public const STATUS_DRAFT = 'DRAFT';
 
     public const STATUS_SENT = 'SENT';

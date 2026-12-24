@@ -310,6 +310,26 @@
     .data-table tbody tr:hover { background-color: var(--color-surface-sunken); }
 
     /* --------------------------------------------------------------------
+       GREASING FULL SCHEDULE
+       About 10,000 week cells on one page, so their look lives here rather
+       than as utility classes repeated on every cell. Same colours as the
+       per-group grid (App\Support\GreasingGrid::STATES).
+       ------------------------------------------------------------------ */
+    .gfs td { width: 3rem; height: 3rem; padding: 2px; text-align: center; border-bottom: 1px solid var(--color-border); }
+    .gfs td.now { background-color: var(--color-primary-light); }
+    .gfs-c { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; margin: auto; border-radius: 0.125rem; font-size: 0.75rem; font-weight: 700; }
+    .gfs-c.p { background-color: var(--color-warning); color: var(--color-warning-contrast); }
+    .gfs-c.d { background-color: var(--color-success); color: var(--color-success-contrast); }
+    .gfs-c.l { background-color: var(--color-danger); color: var(--color-danger-contrast); }
+    a.gfs-c:hover { filter: brightness(1.1); }
+    a.gfs-c:active { filter: brightness(0.95); }
+    a.gfs-c:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 1px; }
+    @media (min-width: 64rem) {
+        .gfs td { width: 2rem; height: 2rem; }
+        .gfs-c { width: 1.75rem; height: 1.75rem; }
+    }
+
+    /* --------------------------------------------------------------------
        LINKS
        ------------------------------------------------------------------ */
     .link {

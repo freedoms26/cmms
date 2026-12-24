@@ -13,6 +13,7 @@ use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Maatwebsite\Excel\Facades\Excel;
 
 class GreasingController extends Controller
@@ -21,7 +22,8 @@ class GreasingController extends Controller
 
     public function index(Request $request)
     {
-        $query = Greasing::with('group')->withCount('findings');
+        // Weekly jobs belong to the Greasing menu (GreasingScheduleController).
+        $query = Greasing::legacy()->with('group')->withCount('findings');
 
         $user = auth()->user();
 
@@ -168,6 +170,9 @@ class GreasingController extends Controller
      */
     public function edit(Greasing $greasing)
     {
+        // Weekly jobs are planned on the Greasing plan grid, not edited here.
+        abort_if($greasing->isWeekly(), 404);
+
         $groups = Group::orderBy('name')->get();
 
         return view('greasings.edit', compact('greasing', 'groups'));
@@ -175,6 +180,8 @@ class GreasingController extends Controller
 
     public function update(Request $request, Greasing $greasing)
     {
+        abort_if($greasing->isWeekly(), 404);
+
         $validated = $request->validate([
             'group_id' => 'required|exists:groups,id',
             'order_number' => 'required|string|max:255',
@@ -354,6 +361,11 @@ class GreasingController extends Controller
      */
     public function execute(Greasing $greasing)
     {
+        // Links from Today's Activity, VME and open findings all point here.
+        if ($greasing->isWeekly()) {
+            return redirect()->to(GreasingScheduleController::panelUrl($greasing));
+        }
+
         $this->authorizeGreasingAccess($greasing);
 
         $greasing->load(['group', 'findings' => fn ($q) => $q->with('machine')->latest('id')]);
@@ -367,6 +379,9 @@ class GreasingController extends Controller
 
     public function storeExecution(Request $request, Greasing $greasing)
     {
+        // A weekly job's status follows its checklist, never a single action date.
+        abort_if($greasing->isWeekly(), 404);
+
         $this->authorizeGreasingAccess($greasing);
 
         $validated = $request->validate([
@@ -413,21 +428,54 @@ class GreasingController extends Controller
 
         $validated = $request->validate([
             'machine_id' => [
-                'required',
+                'required_without:machine_number',
+                'nullable',
                 Rule::exists('machines', 'id')->where('group_id', $greasing->group_id),
             ],
+            'machine_number' => 'required_without:machine_id|nullable|string|max:255',
             'finding_area' => 'required|string|max:255',
             'remarks' => 'required|string|max:1000',
+        ], [
+            'machine_number.required_without' => 'Fill in the machine number.',
         ]);
 
+        $machineId = $validated['machine_id'] ?? $this->findingMachineId($greasing, $validated['machine_number']);
+
         $greasing->findings()->create([
-            'machine_id' => $validated['machine_id'],
+            'machine_id' => $machineId,
             'finding_area' => GreasingFinding::normalizeFindingArea($validated['finding_area']),
             'finding' => trim($validated['remarks']),
             'status' => 'OPEN',
         ]);
 
         return back()->with('success', 'Finding added successfully');
+    }
+
+    /**
+     * A typed machine number may be any machine of the job's group or, failing
+     * that, of the group's area. The match ignores case and outer spaces.
+     */
+    private function findingMachineId(Greasing $greasing, string $machineNumber): int
+    {
+        $number = trim($machineNumber);
+        $area = $greasing->group?->area?->name;
+
+        $machine = Machine::query()
+            ->whereRaw('LOWER(machine_number) = ?', [mb_strtolower($number)])
+            ->where(fn ($query) => $query->where('group_id', $greasing->group_id)
+                ->when($area, fn ($query) => $query->orWhere('area', $area)))
+            ->orderByRaw('CASE WHEN group_id = ? THEN 0 ELSE 1 END', [$greasing->group_id])
+            ->first();
+
+        if (! $machine) {
+            throw ValidationException::withMessages([
+                'machine_number' => $area
+                    ? "Machine {$number} is not in {$area}. Check the number or pick one from the list."
+                    : "Machine {$number} is not in this group. Check the number or pick one from the list.",
+            ]);
+        }
+
+        return $machine->id;
     }
 
     /**

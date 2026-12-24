@@ -122,6 +122,10 @@ class GroupController extends Controller
             return back()->with('error', 'Cannot delete a group that still has greasing schedules assigned to it.');
         }
 
+        if ($group->greasingPoints()->exists()) {
+            return back()->with('error', 'Cannot delete a group that still has greasing points assigned to it.');
+        }
+
         $group->delete();
 
         return back()->with('success', 'Group deleted');

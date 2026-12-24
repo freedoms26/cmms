@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Auditable;
 use App\Support\AreaAuthorizationScope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -10,6 +11,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /** One measurement result on the Data Predictive tab. */
 class PredictiveData extends Model
 {
+    use Auditable;
+
     protected $table = 'predictive_data';
 
     /** Column order of the table, the form, the template and the import file. */

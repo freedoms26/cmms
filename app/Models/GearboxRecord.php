@@ -2,11 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Auditable;
 use Illuminate\Database\Eloquent\Model;
 
 /** A gearbox problem handled outside PM. Gearbox Report Data is WWD-only. */
 class GearboxRecord extends Model
 {
+    use Auditable;
+
     public const AREA = 'WWD';
 
     /** Types offered for manual records. PM rows are always BREAKDOWN_TYPE_PM. */

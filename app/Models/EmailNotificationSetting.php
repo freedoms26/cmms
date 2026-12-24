@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Auditable;
 use Illuminate\Database\Eloquent\Model;
 
 class EmailNotificationSetting extends Model
 {
+    use Auditable;
+
     protected $fillable = [
         'enabled',
         'sender_email',

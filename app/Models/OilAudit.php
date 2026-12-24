@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Auditable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -10,6 +11,8 @@ use Illuminate\Support\Collection;
 
 class OilAudit extends Model
 {
+    use Auditable;
+
     /**
      * Business rule, not authorization: Oil Audit is permanently a WWD-only
      * module — this is intentional and must not be made dynamic even though

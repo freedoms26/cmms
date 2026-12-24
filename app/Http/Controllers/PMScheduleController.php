@@ -62,9 +62,7 @@ class PMScheduleController extends Controller
                     ->get(),
             ]);
 
-        $schedules = $this->filteredSchedulesQuery($request, $user)
-            ->orderBy('plan_date', 'asc')
-            ->orderBy('machine_number', 'asc')
+        $schedules = $this->applyListOrder($this->filteredSchedulesQuery($request, $user), $user)
             ->paginate(20)
             ->withQueryString();
 
@@ -105,6 +103,32 @@ class PMScheduleController extends Controller
             'canFilterPic',
             'picFilterOptions'
         ));
+    }
+
+    /**
+     * List order. A PIC works from the top: In Progress first, then Open /
+     * Missed by distance of plan date to today (overdue and upcoming alike),
+     * then finished PMs newest first. Other roles keep plan date ascending.
+     */
+    private function applyListOrder($query, User $user)
+    {
+        if (! $user->isPic()) {
+            return $query->orderBy('plan_date')->orderBy('machine_number');
+        }
+
+        $done = PMSchedule::DONE_STATUSES;
+        $doneIn = implode(', ', array_fill(0, count($done), '?'));
+        $today = today()->toDateString();
+        $distance = $query->getConnection()->getDriverName() === 'sqlite'
+            ? 'ABS(julianday(plan_date) - julianday(?))'
+            : 'ABS(DATEDIFF(plan_date, ?))';
+
+        return $query
+            ->orderByRaw("CASE WHEN status = 'IN_PROGRESS' THEN 0 WHEN status IN ({$doneIn}) THEN 2 ELSE 1 END", $done)
+            ->orderByRaw("CASE WHEN status IN ({$doneIn}) THEN NULL ELSE {$distance} END ASC", [...$done, $today])
+            ->orderByRaw("CASE WHEN status IN ({$doneIn}) THEN plan_date END DESC", $done)
+            ->orderBy('machine_number')
+            ->orderBy('id');
     }
 
     /**

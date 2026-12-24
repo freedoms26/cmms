@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Auditable;
 use Illuminate\Database\Eloquent\Model;
 
 class MachineChecklist extends Model
 {
+    use Auditable;
+
     /** Action columns of a PM checklist, in display order. */
     public const ACTIONS = [
         'clean' => 'Clean',

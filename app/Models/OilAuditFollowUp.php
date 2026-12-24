@@ -2,12 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Auditable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class OilAuditFollowUp extends Model
 {
+    use Auditable;
+
     /** Only this problem, found on a shaft, counts as a gearbox problem. */
     public const GEARBOX_PROBLEM = 'Bearing Oblak';
 

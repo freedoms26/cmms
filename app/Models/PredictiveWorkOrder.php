@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Auditable;
 use App\Support\AreaAuthorizationScope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -11,6 +12,8 @@ use Illuminate\Support\Carbon;
 
 class PredictiveWorkOrder extends Model
 {
+    use Auditable;
+
     public const CATEGORY_VIBRATION = 'VIBRATION';
 
     public const CATEGORY_AIR_LEAKED = 'AIR_LEAKED';

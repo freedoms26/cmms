@@ -3,6 +3,8 @@
 namespace App\Providers;
 
 use App\Services\QueueWorkerStatus;
+use App\Support\Audit\AuditContext;
+use App\Support\Audit\AuthEventSubscriber;
 use Carbon\CarbonImmutable;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Queue\Events\Looping;
@@ -21,7 +23,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->scoped(AuditContext::class);
     }
 
     /**
@@ -42,6 +44,8 @@ class AppServiceProvider extends ServiceProvider
             // url()->current() instead, which does respect forceRootUrl().
             Paginator::currentPathResolver(fn () => url()->current());
         }
+
+        Event::subscribe(AuthEventSubscriber::class);
 
         // Heartbeat for the Notifikasi Email page: queue:work fires Looping
         // on every poll, so a fresh timestamp proves a worker is alive.
